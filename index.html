@@ -9996,6 +9996,7 @@
     const timeIconUse = document.getElementById('time-icon-use');
     const timePhase = document.getElementById('time-phase');
     let currentTimeHour = 17.5;
+    const closetSkylightLights = [];
     sunLight.target.position.set(6.5, 1.5, 12.5);
     scene.add(sunLight.target);
 
@@ -10023,8 +10024,12 @@
         hemiLight.intensity = 1.15;
         interiorLights.forEach(item => item.light.intensity = item.baseIntensity * 0.14);
         socialAreaLights.forEach(item => item.light.intensity = item.baseIntensity * 0.28);
+        closetSkylightLights.forEach(item => {
+          item.light.intensity = item.baseIntensity * 0.95;
+          item.light.color.setHex(0xfff7ed);
+        });
         facadeSpotlights.forEach(item => item.spot.intensity = 0.05);
-        facadeLedLights.forEach(item => item.light.intensity = 0.15);
+        facadeLedLights.forEach(item => item.light.intensity = item.baseIntensity * 0.15);
         materials.lampBulb.emissiveIntensity = 0.10;
         materials.ledStripWarm.emissiveIntensity = 0.35;
         materials.ledStripWarm.color.setHex(0xc8a86b);
@@ -10039,6 +10044,10 @@
         hemiLight.intensity = 1.32;
         interiorLights.forEach(item => item.light.intensity = item.baseIntensity * 0.12);
         socialAreaLights.forEach(item => item.light.intensity = item.baseIntensity * 0.22);
+        closetSkylightLights.forEach(item => {
+          item.light.intensity = item.baseIntensity * 1.35;
+          item.light.color.setHex(0xffffff);
+        });
         facadeSpotlights.forEach(item => item.spot.intensity = 0.0);
         facadeLedLights.forEach(item => item.light.intensity = 0.10);
         materials.lampBulb.emissiveIntensity = 0.08;
@@ -10057,6 +10066,10 @@
 
         interiorLights.forEach(item => item.light.intensity = item.baseIntensity * (0.25 + factor * 0.75));
         socialAreaLights.forEach(item => item.light.intensity = item.baseIntensity * (0.48 + factor * 0.52));
+        closetSkylightLights.forEach(item => {
+          item.light.intensity = item.baseIntensity * (0.65 * (1 - factor * 0.75));
+          item.light.color.setHex(0xfde68a);
+        });
         facadeSpotlights.forEach(item => item.spot.intensity = item.baseIntensity * factor * 0.9);
         facadeLedLights.forEach(item => item.light.intensity = item.baseIntensity * factor * 0.95);
         materials.lampBulb.emissiveIntensity = 0.35 + 0.95 * factor;
@@ -10073,6 +10086,10 @@
 
         interiorLights.forEach(item => item.light.intensity = item.baseIntensity);
         socialAreaLights.forEach(item => item.light.intensity = item.baseIntensity * 1.05);
+        closetSkylightLights.forEach(item => {
+          item.light.intensity = item.baseIntensity * 0.08;
+          item.light.color.setHex(0xdbeafe);
+        });
         facadeSpotlights.forEach(item => item.spot.intensity = item.baseIntensity);
         facadeLedLights.forEach(item => item.light.intensity = item.baseIntensity);
         materials.lampBulb.emissiveIntensity = 1.45;
@@ -11181,6 +11198,16 @@
     domusMesh.position.set((domus.x0 + domus.x1) / 2, wallBaseElevation + 3.0, 25 - (domus.y0 + domus.y1) / 2);
     ceilingsGroup.add(domusMesh);
 
+    // Claraboia Zenital de Luz Natural do Closet Master (abertura real no forro e na água ala_intima_o1)
+    const CLOSET_SKYLIGHT = {
+      x0: 4.44, x1: 5.40,
+      z0: 21.07, z1: 22.43,
+      yPlan0: 25 - 22.43, // 2.57
+      yPlan1: 25 - 21.07, // 3.93
+      cx: 4.92, cz: 21.75,
+      w: 0.96, d: 1.36
+    };
+
     // Tetos por ambiente: usa o pé-direito auditado de cada room (inclusive cozinha_2 e closet_master_2).
     const ceilingThickness = 0.15;
     for (const room of tourArchitecture.rooms) {
@@ -11189,13 +11216,41 @@
       const width = room.x1 - room.x0;
       const depth = room.y1 - room.y0;
       if (width <= 0 || depth <= 0) continue;
+      const yCeil = wallBaseElevation + room.pe_direito_m + ceilingThickness / 2;
+      if (room.id === 'closet_master') {
+        const rz0 = 25 - room.y1;
+        const rz1 = 25 - room.y0;
+        const hx0 = CLOSET_SKYLIGHT.x0, hx1 = CLOSET_SKYLIGHT.x1;
+        const hz0 = CLOSET_SKYLIGHT.z0, hz1 = CLOSET_SKYLIGHT.z1;
+        const closetCeilingGroup = new THREE.Group();
+        closetCeilingGroup.userData.ceilingRoomId = 'closet_master';
+        const stripSpecs = [
+          [room.x0, hx0, rz0, rz1], // Oeste
+          [hx1, room.x1, rz0, rz1], // Leste
+          [hx0, hx1, rz0, hz0],     // Norte
+          [hx0, hx1, hz1, rz1]      // Sul
+        ];
+        for (const [sx0, sx1, sz0, sz1] of stripSpecs) {
+          const sw = sx1 - sx0, sd = sz1 - sz0;
+          if (sw <= 0 || sd <= 0) continue;
+          const stripMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(sw, ceilingThickness, sd),
+            materials.ceiling
+          );
+          stripMesh.position.set((sx0 + sx1) / 2, yCeil, (sz0 + sz1) / 2);
+          stripMesh.receiveShadow = true;
+          closetCeilingGroup.add(stripMesh);
+        }
+        ceilingsGroup.add(closetCeilingGroup);
+        continue;
+      }
       const ceilingMesh = new THREE.Mesh(
         new THREE.BoxGeometry(width, ceilingThickness, depth),
         materials.ceiling
       );
       ceilingMesh.position.set(
         room.x0 + width / 2,
-        wallBaseElevation + room.pe_direito_m + ceilingThickness / 2,
+        yCeil,
         25 - (room.y0 + depth / 2)
       );
       ceilingMesh.userData.ceilingRoomId = room.id;
@@ -11223,14 +11278,39 @@
     function createRoofPanel(panel) {
       const geometry = new THREE.BufferGeometry();
       const vertices = [];
-      for (const [x, y] of panel.poligono) {
-        vertices.push(x, roofElevationAt(panel, x, y), 25 - y);
+      const indices = [];
+      if (panel.id === 'ala_intima_o1') {
+        const xs = panel.poligono.map(point => point[0]);
+        const ys = panel.poligono.map(point => point[1]);
+        const px0 = Math.min(...xs), px1 = Math.max(...xs);
+        const py0 = Math.min(...ys), py1 = Math.max(...ys);
+        const hx0 = CLOSET_SKYLIGHT.x0, hx1 = CLOSET_SKYLIGHT.x1;
+        const hy0 = CLOSET_SKYLIGHT.yPlan0, hy1 = CLOSET_SKYLIGHT.yPlan1;
+        const quads = [
+          [px0, hx0, py0, py1], // Oeste
+          [hx1, px1, py0, py1], // Leste
+          [hx0, hx1, py0, hy0], // Sul-planta (y menor)
+          [hx0, hx1, hy1, py1]  // Norte-planta (y maior)
+        ];
+        for (const [qx0, qx1, qy0, qy1] of quads) {
+          const base = vertices.length / 3;
+          vertices.push(
+            qx0, roofElevationAt(panel, qx0, qy0), 25 - qy0,
+            qx1, roofElevationAt(panel, qx1, qy0), 25 - qy0,
+            qx1, roofElevationAt(panel, qx1, qy1), 25 - qy1,
+            qx0, roofElevationAt(panel, qx0, qy1), 25 - qy1
+          );
+          indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+        }
+      } else {
+        for (const [x, y] of panel.poligono) {
+          vertices.push(x, roofElevationAt(panel, x, y), 25 - y);
+        }
+        for (let i = 1; i < panel.poligono.length - 1; i++) {
+          indices.push(0, i, i + 1);
+        }
       }
       geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
-      const indices = [];
-      for (let i = 1; i < panel.poligono.length - 1; i++) {
-        indices.push(0, i, i + 1);
-      }
       geometry.setIndex(indices);
       geometry.computeVertexNormals();
 
@@ -11248,6 +11328,111 @@
     }
 
     tourArchitecture.roofPanels.forEach(createRoofPanel);
+
+    // Conjunto Arquitetônico da Claraboia Zenital no Closet Master (poço de luz branco, rufo/esquadria preta, vidro laminado, LED 3000K e luz solar)
+    {
+      const alaIntimaO1 = tourArchitecture.roofPanels.find(p => p.id === 'ala_intima_o1');
+      if (alaIntimaO1) {
+        const closetSkylightGroup = new THREE.Group();
+        closetSkylightGroup.userData.skylightId = 'claraboia_closet_master';
+
+        const hx0 = CLOSET_SKYLIGHT.x0, hx1 = CLOSET_SKYLIGHT.x1;
+        const hz0 = CLOSET_SKYLIGHT.z0, hz1 = CLOSET_SKYLIGHT.z1;
+        const cx = CLOSET_SKYLIGHT.cx, cz = CLOSET_SKYLIGHT.cz;
+        const w = CLOSET_SKYLIGHT.w, d = CLOSET_SKYLIGHT.d;
+        const yPlanMid = (CLOSET_SKYLIGHT.yPlan0 + CLOSET_SKYLIGHT.yPlan1) / 2;
+
+        const yRoofW = roofElevationAt(alaIntimaO1, hx0, yPlanMid);
+        const yRoofE = roofElevationAt(alaIntimaO1, hx1, yPlanMid);
+        const yRoofMid = (yRoofW + yRoofE) / 2;
+        const tiltZ = Math.atan2(yRoofE - yRoofW, w);
+        const slopeLen = Math.hypot(w, yRoofE - yRoofW);
+
+        // 1. Poço de luz branco (shaft) subindo de y = 3.395 m até o colarinho de rufo acima da telha
+        const shaftT = 0.045;
+        const yShaftBase = 3.395;
+        const yTopW = yRoofW + 0.075;
+        const yTopE = yRoofE + 0.075;
+
+        const addShaftPart = (pw, ph, pd, px, py, pz, rz = 0) => {
+          const m = new THREE.Mesh(new THREE.BoxGeometry(pw, ph, pd), materials.wallWhite);
+          m.position.set(px, py, pz);
+          if (rz) m.rotation.z = rz;
+          m.castShadow = true;
+          m.receiveShadow = true;
+          closetSkylightGroup.add(m);
+          return m;
+        };
+
+        // Paredes Oeste e Leste na altura exata de cada borda da rampa
+        addShaftPart(shaftT, yTopW - yShaftBase, d + shaftT * 2, hx0 - shaftT / 2, (yShaftBase + yTopW) / 2, cz);
+        addShaftPart(shaftT, yTopE - yShaftBase, d + shaftT * 2, hx1 + shaftT / 2, (yShaftBase + yTopE) / 2, cz);
+        // Paredes Norte e Sul retangulares + colarinho inclinado superior vedando o trapézio sob a telha
+        addShaftPart(w, yTopW - yShaftBase, shaftT, cx, (yShaftBase + yTopW) / 2, hz0 - shaftT / 2);
+        addShaftPart(w, yTopW - yShaftBase, shaftT, cx, (yShaftBase + yTopW) / 2, hz1 + shaftT / 2);
+        addShaftPart(slopeLen + shaftT * 2, 0.16, shaftT, cx, yRoofMid - 0.005, hz0 - shaftT / 2, tiltZ);
+        addShaftPart(slopeLen + shaftT * 2, 0.16, shaftT, cx, yRoofMid - 0.005, hz1 + shaftT / 2, tiltZ);
+
+        // 2. Rufo / Esquadria superior em alumínio preto fosco (materials.frameBlack) + travessa central longitudinal
+        const frameY = yRoofMid + 0.076;
+        const frameH = 0.046;
+        const frameW = 0.052;
+        const addSkylightFrame = (fw, fh, fd, fx, fy, fz) => {
+          const fm = new THREE.Mesh(new THREE.BoxGeometry(fw, fh, fd), materials.frameBlack);
+          fm.position.set(fx, fy, fz);
+          fm.rotation.z = tiltZ;
+          fm.castShadow = true;
+          fm.receiveShadow = true;
+          closetSkylightGroup.add(fm);
+          return fm;
+        };
+        const halfSlope = (slopeLen + shaftT) / 2;
+        addSkylightFrame(frameW, frameH, d + shaftT * 2 + 0.03, cx - Math.cos(tiltZ) * halfSlope, frameY - Math.sin(tiltZ) * halfSlope, cz);
+        addSkylightFrame(frameW, frameH, d + shaftT * 2 + 0.03, cx + Math.cos(tiltZ) * halfSlope, frameY + Math.sin(tiltZ) * halfSlope, cz);
+        addSkylightFrame(slopeLen + shaftT * 2 + 0.03, frameH, frameW, cx, frameY, hz0 - shaftT / 2);
+        addSkylightFrame(slopeLen + shaftT * 2 + 0.03, frameH, frameW, cx, frameY, hz1 + shaftT / 2);
+        // Mullion central longitudinal dividindo o vidro em 2 panos elegantes
+        addSkylightFrame(0.034, 0.036, d + 0.02, cx, frameY + 0.002, cz);
+
+        // 3. Vidro zenital laminado translúcido (materials.glass)
+        const glassMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(slopeLen + 0.02, 0.018, d + 0.02),
+          materials.glass
+        );
+        glassMesh.rotation.z = tiltZ;
+        glassMesh.position.set(cx, yRoofMid + 0.072, cz);
+        glassMesh.userData.partRole = 'closet_skylight_glass';
+        closetSkylightGroup.add(glassMesh);
+
+        // 4. Sanca perimetral interna de LED quente 3000K (materials.ledStripWarm) na base do poço
+        const ledY = 3.43;
+        const addLedCove = (lw, ld, lx, lz) => {
+          const lm = new THREE.Mesh(new THREE.BoxGeometry(lw, 0.016, ld), materials.ledStripWarm);
+          lm.position.set(lx, ledY, lz);
+          closetSkylightGroup.add(lm);
+        };
+        addLedCove(w - 0.02, 0.018, cx, hz0 + 0.009);
+        addLedCove(w - 0.02, 0.018, cx, hz1 - 0.009);
+        addLedCove(0.018, d - 0.02, hx0 + 0.009, cz);
+        addLedCove(0.018, d - 0.02, hx1 - 0.009, cz);
+
+        // 5. Luz natural zenital acoplada ao ciclo solar (updateDayNightCycle)
+        const zenithLightUpper = new THREE.PointLight(0xfff9ed, 2.2, 7.5, LIGHT_DECAY);
+        zenithLightUpper.decay = LIGHT_DECAY;
+        zenithLightUpper.position.set(cx, 3.85, cz);
+        closetSkylightGroup.add(zenithLightUpper);
+        closetSkylightLights.push({ light: zenithLightUpper, baseIntensity: 2.2 });
+
+        const zenithLightLower = new THREE.PointLight(0xfff9ed, 1.35, 5.8, LIGHT_DECAY);
+        zenithLightLower.decay = LIGHT_DECAY;
+        zenithLightLower.position.set(cx, 3.32, cz);
+        closetSkylightGroup.add(zenithLightLower);
+        closetSkylightLights.push({ light: zenithLightLower, baseIntensity: 1.35 });
+
+        ceilingsGroup.add(closetSkylightGroup);
+        updateDayNightCycle(currentTimeHour);
+      }
+    }
 
     // Volume 3D da área técnica (proposta): caixa d'água sobre BHO 1 e BHO 2.
     // Sem capacidade, equipamento ou potência definidos: só o volume da base.
@@ -11626,22 +11811,157 @@
       addCylPart(g, 0.022, 0.022, 0.02, 10, materials.lampBulb, 3.98, y0 + 1.07, 4.43);
       addConfinedDecorPlant(g, 4.38, y0 + 0.78, 4.41, 0.042, 0.11, 0.07, 0.10, materials.glass, OFFICE_PLANT_BOUNDS);
 
-      // 6. Cadeira presidente ergonômica executiva preta (x = 3.24, z = 5.18, voltada para -z / monitores na par_13!)
+      // 6. Cadeira presidente ergonômica executiva DT3 Helora em tela Mesh respirável (x = 3.24, z = 5.18, voltada para -z / monitores na par_13!)
       const cx = 3.24, cz = 5.18;
-      addCylPart(g, 0.026, 0.026, 0.38, 14, materials.chrome, cx, y0 + 0.25, cz);
+      const heloraMeshCanvas = document.createElement('canvas');
+      heloraMeshCanvas.width = 256;
+      heloraMeshCanvas.height = 256;
+      const hmCtx = heloraMeshCanvas.getContext('2d');
+      const heloraBumpCanvas = document.createElement('canvas');
+      heloraBumpCanvas.width = 256;
+      heloraBumpCanvas.height = 256;
+      const hbCtx = heloraBumpCanvas.getContext('2d', { willReadFrequently: true });
+
+      hmCtx.fillStyle = '#1b1e24';
+      hmCtx.fillRect(0, 0, 256, 256);
+      hbCtx.fillStyle = '#c8c8c8';
+      hbCtx.fillRect(0, 0, 256, 256);
+
+      for (let py = 0; py < 256; py += 8) {
+        hmCtx.fillStyle = '#2c303a';
+        hmCtx.fillRect(0, py, 256, 2);
+        hbCtx.fillStyle = '#eeeeee';
+        hbCtx.fillRect(0, py, 256, 2);
+      }
+      for (let px = 0; px < 256; px += 8) {
+        hmCtx.fillStyle = '#252932';
+        hmCtx.fillRect(px, 0, 2, 256);
+        hbCtx.fillStyle = '#e0e0e0';
+        hbCtx.fillRect(px, 0, 2, 256);
+      }
+      for (let py = 2; py < 256; py += 8) {
+        for (let px = 2; px < 256; px += 8) {
+          hmCtx.clearRect(px, py, 4, 4);
+          hmCtx.fillStyle = 'rgba(10, 12, 16, 0.45)';
+          hmCtx.fillRect(px, py, 4, 4);
+          hbCtx.fillStyle = '#181818';
+          hbCtx.fillRect(px, py, 4, 4);
+        }
+      }
+
+      const heloraMeshTex = markAlbedoTexture(new THREE.CanvasTexture(heloraMeshCanvas));
+      heloraMeshTex.wrapS = THREE.RepeatWrapping;
+      heloraMeshTex.wrapT = THREE.RepeatWrapping;
+      heloraMeshTex.repeat.set(3, 3);
+      const heloraMeshNormal = createSobelNormalMap(heloraBumpCanvas, 1.8);
+      heloraMeshNormal.wrapS = THREE.RepeatWrapping;
+      heloraMeshNormal.wrapT = THREE.RepeatWrapping;
+      heloraMeshNormal.repeat.set(3, 3);
+
+      const heloraMeshMat = new PhysMat({
+        map: heloraMeshTex,
+        normalMap: heloraMeshNormal,
+        color: 0x242830,
+        transparent: true,
+        opacity: 0.88,
+        roughness: 0.56,
+        metalness: 0.08,
+        side: THREE.DoubleSide
+      });
+
+      const chairGroup = new THREE.Group();
+      chairGroup.userData.furnitureRole = 'cadeira_dt3_helora';
+      chairGroup.position.set(cx, y0, cz);
+      chairGroup.rotation.y = -0.16;
+
+      const addChairBox = (parent, w, h, d, mat, lx, ly, lz, rx = 0, ry = 0, rz = 0, role = '') => {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+        m.position.set(lx, ly, lz);
+        if (rx || ry || rz) m.rotation.set(rx, ry, rz);
+        if (role) m.userData.partRole = role;
+        const major = Math.max(w, h, d) >= 0.24;
+        m.castShadow = major;
+        m.receiveShadow = major;
+        parent.add(m);
+        return m;
+      };
+      const addChairCyl = (parent, rt, rb, h, segs, mat, lx, ly, lz, rx = 0, ry = 0, rz = 0, role = '') => {
+        const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, segs), mat);
+        m.position.set(lx, ly, lz);
+        if (rx || ry || rz) m.rotation.set(rx, ry, rz);
+        if (role) m.userData.partRole = role;
+        m.castShadow = h >= 0.20;
+        m.receiveShadow = h >= 0.20;
+        parent.add(m);
+        return m;
+      };
+
+      // Base piramidal de 5 hastes em alumínio polido (materials.chrome) + 5 rodízios duplos PU 60mm
+      addChairCyl(chairGroup, 0.036, 0.046, 0.065, 16, materials.chrome, 0, 0.082, 0);
       for (let leg = 0; leg < 5; leg++) {
-        const ang = (leg / 5) * Math.PI * 2;
-        addBoxPart(g, 0.30, 0.024, 0.032, materials.frameBlack, cx + Math.cos(ang) * 0.15, y0 + 0.07, cz + Math.sin(ang) * 0.15, -ang);
-        addCylPart(g, 0.025, 0.025, 0.028, 10, materials.darkAppliance, cx + Math.cos(ang) * 0.28, y0 + 0.03, cz + Math.sin(ang) * 0.28, Math.PI / 2, 0);
+        const ang = (leg / 5) * Math.PI * 2 + 0.30;
+        const cA = Math.cos(ang), sA = Math.sin(ang);
+        addChairBox(chairGroup, 0.030, 0.022, 0.30, materials.chrome, sA * 0.16, 0.075, cA * 0.16, 0.13, ang, 0);
+        addChairCyl(chairGroup, 0.008, 0.008, 0.024, 10, materials.chrome, sA * 0.30, 0.052, cA * 0.30);
+        addChairBox(chairGroup, 0.042, 0.016, 0.044, materials.frameBlack, sA * 0.30, 0.040, cA * 0.30, 0, ang, 0);
+        addChairCyl(chairGroup, 0.028, 0.028, 0.038, 12, materials.darkAppliance, sA * 0.30, 0.028, cA * 0.30, 0, ang, Math.PI / 2);
       }
-      addBoxPart(g, 0.50, 0.07, 0.48, materials.darkAppliance, cx, y0 + 0.46, cz);
-      addBoxPart(g, 0.46, 0.58, 0.038, materials.frameBlack, cx, y0 + 0.78, cz + 0.22);
-      addBoxPart(g, 0.42, 0.08, 0.05, materials.darkAppliance, cx, y0 + 0.66, cz + 0.21);
-      addBoxPart(g, 0.26, 0.14, 0.042, materials.darkAppliance, cx, y0 + 1.14, cz + 0.21);
+
+      // Pistão a gás Classe 4 + telescópio + mecanismo multifuncional Frog com 2 alavancas
+      addChairCyl(chairGroup, 0.026, 0.028, 0.15, 14, materials.frameBlack, 0, 0.165, 0);
+      addChairCyl(chairGroup, 0.019, 0.019, 0.15, 14, materials.chrome, 0, 0.285, 0);
+      addChairBox(chairGroup, 0.21, 0.052, 0.23, materials.frameBlack, 0, 0.392, 0.01);
       for (const side of [-1, 1]) {
-        addBoxPart(g, 0.032, 0.22, 0.038, materials.frameBlack, cx + side * 0.26, y0 + 0.56, cz + 0.03);
-        addBoxPart(g, 0.068, 0.024, 0.23, materials.darkAppliance, cx + side * 0.26, y0 + 0.67, cz + 0.03);
+        addChairCyl(chairGroup, 0.005, 0.005, 0.12, 8, materials.chrome, side * 0.14, 0.392, 0.02, 0, 0, Math.PI / 2);
+        addChairBox(chairGroup, 0.034, 0.012, 0.042, materials.frameBlack, side * 0.195, 0.392, 0.02);
       }
+
+      // Assento anatômico Waterfall em tela Mesh preta (0.51 x 0.48 m)
+      addChairBox(chairGroup, 0.032, 0.036, 0.46, materials.frameBlack, -0.24, 0.462, -0.01);
+      addChairBox(chairGroup, 0.032, 0.036, 0.46, materials.frameBlack, 0.24, 0.462, -0.01);
+      addChairBox(chairGroup, 0.45, 0.036, 0.036, materials.frameBlack, 0, 0.462, 0.205);
+      addChairCyl(chairGroup, 0.022, 0.022, 0.48, 14, materials.frameBlack, 0, 0.455, -0.23, 0, 0, Math.PI / 2);
+      addChairBox(chairGroup, 0.44, 0.016, 0.42, heloraMeshMat, 0, 0.468, -0.01, 0, 0, 0, 'helora_seat_mesh');
+
+      // Encosto Bipartido Ergonômico: 1) Módulo Lombar Dinâmico Inferior (helora_lumbar_mesh)
+      addChairBox(chairGroup, 0.44, 0.024, 0.026, materials.frameBlack, 0, 0.688, 0.198, 0.10);
+      addChairBox(chairGroup, 0.44, 0.024, 0.026, materials.frameBlack, 0, 0.522, 0.214, 0.10);
+      addChairBox(chairGroup, 0.026, 0.185, 0.026, materials.frameBlack, -0.21, 0.605, 0.206, 0.10);
+      addChairBox(chairGroup, 0.026, 0.185, 0.026, materials.frameBlack, 0.21, 0.605, 0.206, 0.10);
+      addChairBox(chairGroup, 0.395, 0.145, 0.012, heloraMeshMat, 0, 0.605, 0.204, 0.10, 0, 0, 'helora_lumbar_mesh');
+
+      // Encosto Bipartido Ergonômico: 2) Quadro Torácico Superior (helora_thoracic_mesh)
+      addChairBox(chairGroup, 0.47, 0.028, 0.028, materials.frameBlack, 0, 1.085, 0.230, -0.05);
+      addChairBox(chairGroup, 0.45, 0.026, 0.028, materials.frameBlack, 0, 0.728, 0.212, -0.05);
+      addChairBox(chairGroup, 0.028, 0.375, 0.028, materials.frameBlack, -0.225, 0.906, 0.221, -0.05, 0, -0.03);
+      addChairBox(chairGroup, 0.028, 0.375, 0.028, materials.frameBlack, 0.225, 0.906, 0.221, -0.05, 0, 0.03);
+      addChairBox(chairGroup, 0.425, 0.335, 0.012, heloraMeshMat, 0, 0.906, 0.220, -0.05, 0, 0, 'helora_thoracic_mesh');
+
+      // Estrutura Dorsal Traseira Escultural em Y (helora_y_spine) visível de costas (+z)
+      addChairBox(chairGroup, 0.082, 0.040, 0.22, materials.frameBlack, 0, 0.405, 0.135, 0.14, 0, 0, 'helora_y_spine');
+      addChairBox(chairGroup, 0.076, 0.34, 0.034, materials.frameBlack, 0, 0.585, 0.244, -0.04, 0, 0, 'helora_y_spine');
+      addChairBox(chairGroup, 0.17, 0.038, 0.030, materials.frameBlack, 0, 0.605, 0.224, 0, 0, 0, 'helora_y_spine');
+      addChairBox(chairGroup, 0.050, 0.27, 0.030, materials.frameBlack, -0.105, 0.855, 0.246, -0.05, 0, 0.48, 'helora_y_spine');
+      addChairBox(chairGroup, 0.050, 0.27, 0.030, materials.frameBlack, 0.105, 0.855, 0.246, -0.05, 0, -0.48, 'helora_y_spine');
+      addChairBox(chairGroup, 0.058, 0.016, 0.014, materials.chrome, 0, 0.745, 0.262, 0, 0, 0, 'helora_y_spine');
+
+      // Braços 4D em T reguláveis (esquerdo e direito)
+      for (const side of [-1, 1]) {
+        addChairBox(chairGroup, 0.13, 0.024, 0.040, materials.frameBlack, side * 0.21, 0.422, 0.01, 0, 0, side * 0.12);
+        addChairBox(chairGroup, 0.034, 0.145, 0.040, materials.frameBlack, side * 0.28, 0.502, 0.01);
+        addChairBox(chairGroup, 0.024, 0.090, 0.030, materials.chrome, side * 0.28, 0.612, 0.01);
+        addChairBox(chairGroup, 0.084, 0.026, 0.24, materials.darkAppliance, side * 0.28, 0.670, -0.015);
+      }
+
+      // Apoio de Cabeça 3D Curvo em Mesh (helora_headrest)
+      addChairBox(chairGroup, 0.044, 0.095, 0.022, materials.frameBlack, 0, 1.135, 0.236, 0, 0, 0, 'helora_headrest');
+      addChairBox(chairGroup, 0.29, 0.022, 0.030, materials.frameBlack, 0, 1.256, 0.200, 0.14, 0, 0, 'helora_headrest');
+      addChairBox(chairGroup, 0.29, 0.022, 0.030, materials.frameBlack, 0, 1.138, 0.216, 0.14, 0, 0, 'helora_headrest');
+      addChairBox(chairGroup, 0.022, 0.132, 0.030, materials.frameBlack, -0.138, 1.197, 0.208, 0.14, 0, 0, 'helora_headrest');
+      addChairBox(chairGroup, 0.022, 0.132, 0.030, materials.frameBlack, 0.138, 1.197, 0.208, 0.14, 0, 0, 'helora_headrest');
+      addChairBox(chairGroup, 0.256, 0.102, 0.012, heloraMeshMat, 0, 1.197, 0.206, 0.14, 0, 0, 'helora_headrest');
+
+      g.add(chairGroup);
 
       // 7. Persiana rolô creme translúcida na janela oeste (par_16, x = 1.67)
       addBoxPart(g, 0.03, 0.48, 1.48, materials.sheerCurtain, 1.67, y0 + 1.88, 5.36);
@@ -12429,9 +12749,360 @@
           addCylPart(cristaleiraWallGroup, 0.032, 0.032, 0.26, 10, materials.darkAppliance, 9.70 + wxOff, wy + 0.042, 9.44, Math.PI / 2, 0);
         }
       }
-      // Cafeteira espresso inox/preta, bandeja dourada com xícaras e vaso confinado sobre o buffet
-      addBoxPart(cristaleiraWallGroup, 0.24, 0.30, 0.28, materials.darkAppliance, 9.62, y0 + 1.05, 9.36);
-      addBoxPart(cristaleiraWallGroup, 0.18, 0.015, 0.08, materials.stainless, 9.62, y0 + 0.915, 9.52);
+      // Máquina de Café Automática Jetinno JL31B High Efficiency 220V (tela touch 10,1" paisagem), bandeja dourada e vaso confinado sobre o buffet
+      function createJetinnoJL31BCoffeeMachine(parent, cx, yBase, cz) {
+        const jg = new THREE.Group();
+        jg.userData.furnitureRole = 'cafeteira_jetinno_jl31b';
+        jg.position.set(cx, yBase, cz);
+
+        // Alumínio/Inox prata acetinado escovado horizontal (painel frontal, colarinho e pingadeira)
+        const silverCanvas = document.createElement('canvas');
+        silverCanvas.width = 128;
+        silverCanvas.height = 128;
+        const sCtx = silverCanvas.getContext('2d');
+        sCtx.fillStyle = '#cfd4dc';
+        sCtx.fillRect(0, 0, 128, 128);
+        for (let y = 0; y < 128; y += 2) {
+          sCtx.fillStyle = (y % 4 === 0) ? '#dfe4ec' : '#bcc2cc';
+          sCtx.fillRect(0, y, 128, 1);
+        }
+        const jetinnoSilverTex = markAlbedoTexture(new THREE.CanvasTexture(silverCanvas));
+        const jetinnoSilverMat = new PhysMat({
+          color: 0xd8dde5,
+          map: jetinnoSilverTex,
+          roughness: 0.25,
+          metalness: 0.84,
+          clearcoat: 0.18,
+          clearcoatRoughness: 0.28,
+          envMapIntensity: 0.92
+        });
+
+        const jetinnoBezelSilverMat = new PhysMat({
+          color: 0xe5e7eb,
+          roughness: 0.30,
+          metalness: 0.32,
+          clearcoat: 0.26,
+          clearcoatRoughness: 0.30
+        });
+
+        const jetinnoBlackMat = new PhysMat({
+          color: 0x1a1c20,
+          roughness: 0.40,
+          metalness: 0.22,
+          clearcoat: 0.14
+        });
+
+        // Grãos de café torrados visíveis dentro da cúpula fumê superior
+        const beansCanvas = document.createElement('canvas');
+        beansCanvas.width = 128;
+        beansCanvas.height = 128;
+        const bCtx = beansCanvas.getContext('2d');
+        bCtx.fillStyle = '#2b170b';
+        bCtx.fillRect(0, 0, 128, 128);
+        for (let r = 0; r < 10; r++) {
+          for (let c = 0; c < 10; c++) {
+            const bx = c * 13 + (r % 2) * 6;
+            const by = r * 13;
+            bCtx.fillStyle = ((r + c) % 2 === 0) ? '#3c2111' : '#211007';
+            bCtx.beginPath();
+            bCtx.arc(bx, by, 5, 0, Math.PI * 2);
+            bCtx.fill();
+            bCtx.strokeStyle = '#140904';
+            bCtx.lineWidth = 1;
+            bCtx.beginPath();
+            bCtx.moveTo(bx - 3, by - 1);
+            bCtx.lineTo(bx + 3, by + 1);
+            bCtx.stroke();
+          }
+        }
+        const coffeeBeansTex = markAlbedoTexture(new THREE.CanvasTexture(beansCanvas));
+        const coffeeBeansMat = new PhysMat({
+          color: 0x341c0e,
+          map: coffeeBeansTex,
+          roughness: 0.78,
+          metalness: 0.02
+        });
+
+        const addJBox = (target, w, h, d, mat, lx, ly, lz, role = '') => {
+          const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+          m.position.set(lx, ly, lz);
+          if (role) m.userData.partRole = role;
+          const major = Math.max(w, h, d) >= 0.22 && mat !== materials.smokedGlass;
+          m.castShadow = major;
+          m.receiveShadow = major;
+          target.add(m);
+          return m;
+        };
+        const addJCyl = (target, rt, rb, h, segs, mat, lx, ly, lz, role = '') => {
+          const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, segs), mat);
+          m.position.set(lx, ly, lz);
+          if (role) m.userData.partRole = role;
+          target.add(m);
+          return m;
+        };
+
+        // 1. Pés niveladores pretos (4 un., h = 0.012 m) + gabinete principal traseiro/lateral preto acetinado
+        for (const [fxOff, fzOff] of [[-0.115, -0.185], [0.115, -0.185], [-0.115, 0.085], [0.115, 0.085]]) {
+          addJCyl(jg, 0.016, 0.014, 0.012, 12, jetinnoBlackMat, fxOff, 0.006, fzOff);
+        }
+        addJBox(jg, 0.268, 0.020, 0.320, jetinnoBlackMat, 0, 0.018, -0.045);
+        addJBox(jg, 0.296, 0.400, 0.355, jetinnoBlackMat, 0, 0.212, -0.055);
+
+        // Painel lateral direito do observador (lx = -0.149 em worldRoot.scale.x = -1) + visor vertical estreito de nível de água
+        addJBox(jg, 0.004, 0.300, 0.205, materials.frameBlack, -0.148, 0.224, -0.052);
+        addJBox(jg, 0.006, 0.250, 0.016, materials.smokedGlass, -0.149, 0.224, -0.012);
+
+        // 2. Painel frontal em aço inox prata acetinado com vinco horizontal dividindo metade superior e inferior
+        addJBox(jg, 0.298, 0.214, 0.024, jetinnoSilverMat, 0, 0.146, 0.134, 'jetinno_silver_front');
+        addJBox(jg, 0.298, 0.158, 0.024, jetinnoSilverMat, 0, 0.335, 0.134, 'jetinno_silver_front');
+        addJBox(jg, 0.299, 0.004, 0.025, materials.frameBlack, 0, 0.2545, 0.1345);
+
+        // 3. Cúpula superior de grãos (jetinno_bean_hopper) em acrílico fumê + grãos torrados + colarinho prata + pega preta (topo 0.548 m)
+        addJBox(jg, 0.236, 0.126, 0.235, materials.smokedGlass, 0, 0.475, -0.015, 'jetinno_bean_hopper');
+        addJBox(jg, 0.216, 0.072, 0.215, coffeeBeansMat, 0, 0.448, -0.015, 'jetinno_bean_hopper');
+        addJBox(jg, 0.172, 0.042, 0.088, jetinnoBlackMat, 0, 0.434, 0.046);
+        addJBox(jg, 0.242, 0.012, 0.242, jetinnoSilverMat, 0, 0.539, -0.015, 'jetinno_bean_hopper');
+        addJBox(jg, 0.108, 0.008, 0.086, jetinnoBlackMat, 0, 0.544, -0.015, 'jetinno_bean_hopper');
+
+        // 4. Cabeçote Touch Screen Paisagem 10,1" inclinado ~12,5° para cima (jetinno_touchscreen)
+        const tiltGroup = new THREE.Group();
+        tiltGroup.position.set(0.010, 0.342, 0.184);
+        tiltGroup.rotation.x = -0.22;
+        addJBox(tiltGroup, 0.112, 0.092, 0.048, jetinnoBlackMat, -0.010, -0.010, -0.032);
+        addJBox(tiltGroup, 0.278, 0.196, 0.024, jetinnoBezelSilverMat, 0, 0.010, 0);
+        addJBox(tiltGroup, 0.278, 0.036, 0.032, jetinnoBezelSilverMat, 0, -0.082, 0.004);
+        addJBox(tiltGroup, 0.258, 0.150, 0.004, materials.screenBlack, 0, 0.020, 0.013);
+
+        // UI CanvasTexture 512x300 (desespelhada horizontalmente para worldRoot.scale.x = -1)
+        const uiCanvas = document.createElement('canvas');
+        uiCanvas.width = 512;
+        uiCanvas.height = 300;
+        const uCtx = uiCanvas.getContext('2d');
+        uCtx.save();
+        uCtx.translate(512, 0);
+        uCtx.scale(-1, 1);
+
+        const bgGrad = uCtx.createLinearGradient(0, 0, 0, 300);
+        bgGrad.addColorStop(0, '#181b20');
+        bgGrad.addColorStop(1, '#101216');
+        uCtx.fillStyle = bgGrad;
+        uCtx.fillRect(0, 0, 512, 300);
+
+        // Barra superior escura com logo JETINNO à esquerda e ícones de status/relógio à direita
+        uCtx.fillStyle = '#242830';
+        uCtx.fillRect(0, 0, 512, 34);
+        uCtx.fillStyle = '#f8fafc';
+        uCtx.font = 'bold 15px sans-serif';
+        uCtx.textAlign = 'left';
+        uCtx.fillText('JETINNO', 20, 22);
+
+        // Ícones vetoriais minimalistas de vapor, reservatório e horário
+        uCtx.strokeStyle = '#cbd5e1';
+        uCtx.lineWidth = 1.6;
+        for (let s = 0; s < 3; s++) {
+          const sx = 378 + s * 7;
+          uCtx.beginPath();
+          uCtx.moveTo(sx, 24);
+          uCtx.quadraticCurveTo(sx + 3, 18, sx, 13);
+          uCtx.quadraticCurveTo(sx - 3, 9, sx + 1, 7);
+          uCtx.stroke();
+        }
+        uCtx.strokeRect(410, 9, 14, 16);
+        uCtx.fillStyle = '#38bdf8';
+        uCtx.fillRect(412, 16, 10, 7);
+        uCtx.fillStyle = '#e2e8f0';
+        uCtx.font = '10px sans-serif';
+        uCtx.textAlign = 'right';
+        uCtx.fillText('18/06/22  20:46', 494, 21);
+
+        // Grade 2x4 de 8 bebidas ilustradas com camadas realistas de espresso, leite e espuma
+        const drinks = [
+          { name: 'ESPRESSO', sub: '45 ml', short: true, layers: [['#231107', 0.58], ['#c88a45', 0.20]] },
+          { name: 'AMERICANO', sub: '180 ml', short: false, layers: [['#160c06', 0.76], ['#9e6633', 0.10]] },
+          { name: 'LONG COFFEE', sub: '200 ml', short: false, layers: [['#3a1e0e', 0.72], ['#cfa06b', 0.14]] },
+          { name: 'LATTE', sub: '220 ml', short: false, layers: [['#ebd9be', 0.54], ['#633619', 0.18], ['#fbfaf7', 0.16]] },
+          { name: 'CAPPUCCINO', sub: '200 ml', short: false, layers: [['#eddcc4', 0.34], ['#4a2511', 0.28], ['#ffffff', 0.26]] },
+          { name: 'MOCHA', sub: '220 ml', short: false, layers: [['#2c150a', 0.32], ['#7a4928', 0.36], ['#f6f1e9', 0.20]] },
+          { name: 'WHITE COFFEE', sub: '200 ml', short: false, layers: [['#ddc3a0', 0.72], ['#f8f4ec', 0.16]] },
+          { name: 'LIQUID MILK', sub: '200 ml', short: false, layers: [['#f5f4ef', 0.86]] }
+        ];
+
+        drinks.forEach((d, idx) => {
+          const col = idx % 4;
+          const row = Math.floor(idx / 4);
+          const cxCup = 88 + col * 112;
+          const baseCupY = row === 0 ? 114 : 226;
+          const cupH = d.short ? 42 : 60;
+          const topCupY = baseCupY - cupH;
+          const topW = d.short ? 32 : 34;
+          const botW = d.short ? 22 : 25;
+
+          // Sombra suave sob o copo
+          uCtx.fillStyle = 'rgba(0,0,0,0.38)';
+          uCtx.beginPath();
+          uCtx.arc(cxCup, baseCupY + 2, botW * 0.55, 0, Math.PI * 2);
+          uCtx.fill();
+
+          // Camadas líquidas dentro do copo de vidro
+          let curBottom = baseCupY - 3;
+          const innerH = cupH - 7;
+          for (const [colHex, frac] of d.layers) {
+            const lh = innerH * frac;
+            const y1 = curBottom;
+            const y0L = curBottom - lh;
+            const t1 = (baseCupY - y1) / cupH;
+            const t0 = (baseCupY - y0L) / cupH;
+            const w1 = (botW + (topW - botW) * t1) * 0.46;
+            const w0 = (botW + (topW - botW) * t0) * 0.46;
+            uCtx.fillStyle = colHex;
+            uCtx.beginPath();
+            uCtx.moveTo(cxCup - w1, y1);
+            uCtx.lineTo(cxCup + w1, y1);
+            uCtx.lineTo(cxCup + w0, y0L);
+            uCtx.lineTo(cxCup - w0, y0L);
+            uCtx.closePath();
+            uCtx.fill();
+            curBottom = y0L;
+          }
+
+          // Contorno e brilho especular lateral do copo de cristal
+          uCtx.strokeStyle = 'rgba(255,255,255,0.68)';
+          uCtx.lineWidth = 1.6;
+          uCtx.beginPath();
+          uCtx.moveTo(cxCup - topW * 0.5, topCupY);
+          uCtx.lineTo(cxCup - botW * 0.5, baseCupY);
+          uCtx.lineTo(cxCup + botW * 0.5, baseCupY);
+          uCtx.lineTo(cxCup + topW * 0.5, topCupY);
+          uCtx.closePath();
+          uCtx.stroke();
+
+          uCtx.fillStyle = 'rgba(255,255,255,0.22)';
+          uCtx.fillRect(cxCup - topW * 0.34, topCupY + 4, 3, cupH - 9);
+
+          // Legenda nítida abaixo de cada bebida
+          uCtx.fillStyle = '#f8fafc';
+          uCtx.font = 'bold 9px sans-serif';
+          uCtx.textAlign = 'center';
+          uCtx.fillText(d.name, cxCup, baseCupY + 14);
+          uCtx.fillStyle = '#94a3b8';
+          uCtx.font = '8px sans-serif';
+          uCtx.fillText(d.sub, cxCup, baseCupY + 24);
+        });
+
+        // Setas laterais < > em círculos translúcidos
+        for (const [ax, sym] of [[20, '<'], [492, '>']]) {
+          uCtx.fillStyle = 'rgba(255,255,255,0.16)';
+          uCtx.beginPath();
+          uCtx.arc(ax, 152, 13, 0, Math.PI * 2);
+          uCtx.fill();
+          uCtx.fillStyle = '#e2e8f0';
+          uCtx.font = 'bold 13px sans-serif';
+          uCtx.textAlign = 'center';
+          uCtx.fillText(sym, ax, 157);
+        }
+
+        // Barra inferior: seletor EN/PT e paginação azul
+        uCtx.fillStyle = '#1f232b';
+        uCtx.fillRect(0, 266, 512, 34);
+        uCtx.strokeStyle = '#94a3b8';
+        uCtx.lineWidth = 1.2;
+        uCtx.strokeRect(18, 274, 24, 17);
+        uCtx.fillStyle = '#e2e8f0';
+        uCtx.font = 'bold 9px sans-serif';
+        uCtx.textAlign = 'center';
+        uCtx.fillText('PT', 30, 286);
+
+        for (let dIdx = 0; dIdx < 3; dIdx++) {
+          uCtx.fillStyle = dIdx === 0 ? '#38bdf8' : '#64748b';
+          uCtx.beginPath();
+          uCtx.arc(238 + dIdx * 16, 283, 4, 0, Math.PI * 2);
+          uCtx.fill();
+        }
+
+        // Reflexo diagonal sutil de vidro sobre o display
+        uCtx.fillStyle = 'rgba(255,255,255,0.065)';
+        uCtx.beginPath();
+        uCtx.moveTo(0, 0);
+        uCtx.lineTo(195, 0);
+        uCtx.lineTo(125, 300);
+        uCtx.lineTo(0, 300);
+        uCtx.closePath();
+        uCtx.fill();
+
+        uCtx.restore();
+
+        const jetinnoScreenTex = markAlbedoTexture(new THREE.CanvasTexture(uiCanvas));
+        const jetinnoScreenMat = new PhysMat({
+          color: 0xffffff,
+          map: jetinnoScreenTex,
+          emissive: new THREE.Color(0xffffff),
+          emissiveMap: jetinnoScreenTex,
+          emissiveIntensity: 0.44,
+          roughness: 0.10,
+          metalness: 0.04,
+          clearcoat: 1.0,
+          clearcoatRoughness: 0.06,
+          side: THREE.DoubleSide
+        });
+        const screenPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.236, 0.132), jetinnoScreenMat);
+        screenPlane.position.set(0, 0.020, 0.0168);
+        screenPlane.userData.partRole = 'jetinno_touchscreen';
+        tiltGroup.add(screenPlane);
+        jg.add(tiltGroup);
+
+        // 5. Conjunto Extrator / Saída Dupla de Café (jetinno_dual_spout) com escudo inox gravado JETINNO
+        addJBox(jg, 0.092, 0.082, 0.068, jetinnoBlackMat, 0, 0.205, 0.168, 'jetinno_dual_spout');
+        const spoutShield = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.046, 0.068, 20), jetinnoSilverMat);
+        spoutShield.scale.set(1.0, 1.0, 0.42);
+        spoutShield.position.set(0, 0.208, 0.192);
+        spoutShield.userData.partRole = 'jetinno_dual_spout';
+        jg.add(spoutShield);
+
+        const spoutBadgeCanvas = document.createElement('canvas');
+        spoutBadgeCanvas.width = 160;
+        spoutBadgeCanvas.height = 56;
+        const sbCtx = spoutBadgeCanvas.getContext('2d');
+        sbCtx.save();
+        sbCtx.translate(160, 0);
+        sbCtx.scale(-1, 1);
+        sbCtx.fillStyle = '#cfd4dc';
+        sbCtx.fillRect(0, 0, 160, 56);
+        sbCtx.fillStyle = '#23272f';
+        sbCtx.font = 'bold 22px sans-serif';
+        sbCtx.textAlign = 'center';
+        sbCtx.fillText('JETINNO', 80, 36);
+        sbCtx.restore();
+        const spoutBadgeTex = markAlbedoTexture(new THREE.CanvasTexture(spoutBadgeCanvas));
+        const spoutBadgeMat = new PhysMat({
+          color: 0xd8dde5,
+          map: spoutBadgeTex,
+          roughness: 0.26,
+          metalness: 0.80,
+          side: THREE.DoubleSide
+        });
+        const spoutBadgePlane = new THREE.Mesh(new THREE.PlaneGeometry(0.062, 0.022), spoutBadgeMat);
+        spoutBadgePlane.position.set(0, 0.192, 0.213);
+        spoutBadgePlane.userData.partRole = 'jetinno_dual_spout';
+        jg.add(spoutBadgePlane);
+
+        addJBox(jg, 0.090, 0.018, 0.056, jetinnoBlackMat, 0, 0.166, 0.178, 'jetinno_dual_spout');
+        addJCyl(jg, 0.0075, 0.0065, 0.018, 12, jetinnoBlackMat, -0.020, 0.153, 0.180, 'jetinno_dual_spout');
+        addJCyl(jg, 0.0075, 0.0065, 0.018, 12, jetinnoBlackMat, 0.020, 0.153, 0.180, 'jetinno_dual_spout');
+
+        // 6. Bandeja Coletora / Pingadeira saliente (jetinno_drip_tray) com moldura prata e grelha frisada
+        addJBox(jg, 0.268, 0.062, 0.135, jetinnoBlackMat, 0, 0.043, 0.175, 'jetinno_drip_tray');
+        addJBox(jg, 0.132, 0.014, 0.108, jetinnoBlackMat, 0, 0.010, 0.180, 'jetinno_drip_tray');
+        addJBox(jg, 0.298, 0.026, 0.124, jetinnoSilverMat, 0, 0.082, 0.188, 'jetinno_drip_tray');
+        addJBox(jg, 0.266, 0.008, 0.098, materials.frameBlack, 0, 0.096, 0.188, 'jetinno_drip_tray');
+        for (const gzOff of [0.154, 0.171, 0.188, 0.205, 0.222]) {
+          addJBox(jg, 0.244, 0.003, 0.005, jetinnoSilverMat, 0, 0.1005, gzOff);
+        }
+
+        parent.add(jg);
+        return jg;
+      }
+
+      createJetinnoJL31BCoffeeMachine(cristaleiraWallGroup, 9.58, y0 + 0.9025, 9.38);
       addCylPart(cristaleiraWallGroup, 0.14, 0.14, 0.016, 20, materials.goldBrass, 9.05, y0 + 0.912, 9.42);
       addConfinedDecorPlant(cristaleiraWallGroup, 8.42, y0 + 0.905, 9.40, 0.055, 0.13, 0.10, 0.14, materials.frameBlack, { xMin: 8.15, xMax: 8.70, zMin: 9.22, zMax: 9.62 });
       // Armário aéreo em Freijó ripado + nicho aberto iluminado por LED (h = 1.54..2.72 m)
@@ -12439,7 +13110,7 @@
       addBoxPart(cristaleiraWallGroup, bufW, 0.34, 0.36, materials.woodDoor, bufX, y0 + 1.71, 9.29);
       addBoxPart(cristaleiraWallGroup, bufW - 0.08, 0.26, 0.34, materials.darkAppliance, bufX, y0 + 1.71, 9.31);
       addBoxPart(cristaleiraWallGroup, bufW - 0.12, 0.02, 0.03, materials.ledStripWarm, bufX, y0 + 1.83, 9.42);
-      for (const cupX of [9.35, 9.52, 9.69]) {
+      for (const cupX of [8.92, 9.10, 9.28]) {
         addCrystalStemware(cristaleiraWallGroup, cupX, y0 + 1.58, 9.38);
       }
       g.add(cristaleiraWallGroup);
@@ -12491,7 +13162,7 @@
         addBoxPart(g, 0.02, 0.85, 0.59, materials.mdfWhite, 12.35, y0 + 1.94, 12.36 + p * 0.61);
       }
 
-      // Torre quente em Freijó + Geladeira Inox French Door
+      // Torre quente em Freijó + Geladeira Samsung French Door Family Hub 707L Preto RF27CG5910B1AZ
       addBoxPart(g, 0.64, 2.58, 0.60, materials.woodDoor, 12.42, y0 + 1.29, 11.75);
       addBoxPart(g, 0.03, 0.58, 0.56, materials.screenBlack, 12.09, y0 + 1.02, 11.75);
       addBoxPart(g, 0.04, 0.025, 0.50, materials.stainless, 12.065, y0 + 1.24, 11.75);
@@ -12499,14 +13170,369 @@
       addBoxPart(g, 0.03, 0.38, 0.56, materials.screenBlack, 12.09, y0 + 1.56, 11.75);
       addBoxPart(g, 0.035, 0.38, 0.11, materials.stainless, 12.088, y0 + 1.56, 11.53);
 
-      addBoxPart(g, 0.74, 1.86, 0.81, materials.stainless, 12.36, y0 + 0.93, 11.03);
-      addBoxPart(g, 0.025, 1.16, 0.39, materials.stainless, 11.98, y0 + 1.27, 10.83);
-      addBoxPart(g, 0.025, 1.16, 0.39, materials.stainless, 11.98, y0 + 1.27, 11.23);
-      addBoxPart(g, 0.025, 0.64, 0.79, materials.stainless, 11.98, y0 + 0.34, 11.03);
-      addCylPart(g, 0.014, 0.014, 0.78, 10, materials.chrome, 11.945, y0 + 1.26, 10.99);
-      addCylPart(g, 0.014, 0.014, 0.78, 10, materials.chrome, 11.945, y0 + 1.26, 11.07);
-      addBoxPart(g, 0.03, 0.025, 0.68, materials.chrome, 11.945, y0 + 0.58, 11.03);
-      addBoxPart(g, 0.64, 0.68, 0.82, materials.woodDoor, 12.42, y0 + 2.24, 11.03);
+      function createSamsungFamilyHubFridge(parent, fx, yBase, fz) {
+        const fg = new THREE.Group();
+        fg.userData.furnitureRole = 'geladeira_samsung_rf27cg5910b1az';
+        fg.position.set(fx, yBase, fz);
+
+        // 1. Material PBR Inox Preto Escovado (blackInoxMat — grafite/antracite escuro <= 0x35383f)
+        const blackInoxCanvas = document.createElement('canvas');
+        blackInoxCanvas.width = 256;
+        blackInoxCanvas.height = 256;
+        const biCtx = blackInoxCanvas.getContext('2d', { willReadFrequently: true });
+        const biGrad = biCtx.createLinearGradient(0, 0, 256, 0);
+        biGrad.addColorStop(0, '#23262b');
+        biGrad.addColorStop(0.38, '#2d3138');
+        biGrad.addColorStop(0.72, '#202328');
+        biGrad.addColorStop(1, '#282c33');
+        biCtx.fillStyle = biGrad;
+        biCtx.fillRect(0, 0, 256, 256);
+        for (let x = 0; x < 256; x += 2) {
+          biCtx.fillStyle = (x % 6 === 0) ? 'rgba(54,60,70,0.12)' : 'rgba(18,20,24,0.14)';
+          biCtx.fillRect(x, 0, 1, 256);
+        }
+        const blackInoxTex = markAlbedoTexture(new THREE.CanvasTexture(blackInoxCanvas));
+        blackInoxTex.wrapS = THREE.RepeatWrapping;
+        blackInoxTex.wrapT = THREE.RepeatWrapping;
+        blackInoxTex.repeat.set(4, 2);
+        const blackInoxNormal = createSobelNormalMap(blackInoxCanvas, 0.10);
+        blackInoxNormal.wrapS = THREE.RepeatWrapping;
+        blackInoxNormal.wrapT = THREE.RepeatWrapping;
+        blackInoxNormal.repeat.set(4, 2);
+        const blackInoxMat = new PhysMat({
+          color: 0x26292e,
+          map: blackInoxTex,
+          normalMap: blackInoxNormal,
+          roughness: 0.28,
+          metalness: 0.78,
+          clearcoat: 0.24,
+          clearcoatRoughness: 0.26,
+          envMapIntensity: 0.80
+        });
+
+        const matteCavityMat = new PhysMat({
+          color: 0x131519,
+          roughness: 0.50,
+          metalness: 0.22
+        });
+
+        const addFBox = (w, h, d, mat, lx, ly, lz, role = '') => {
+          const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+          m.position.set(lx, ly, lz);
+          if (role) m.userData.partRole = role;
+          const major = Math.max(w, h, d) >= 0.32;
+          m.castShadow = major;
+          m.receiveShadow = major;
+          fg.add(m);
+          return m;
+        };
+        const addFCyl = (rt, rb, h, segs, mat, lx, ly, lz, role = '') => {
+          const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, segs), mat);
+          m.position.set(lx, ly, lz);
+          if (role) m.userData.partRole = role;
+          fg.add(m);
+          return m;
+        };
+
+        // 2. Gabinete estrutural traseiro/lateral (W = 0.908 m em Z, H = 1.778 m em Y, D = 0.748 m em X: lx = -0.374..+0.374)
+        addFBox(0.638, 1.738, 0.908, blackInoxMat, 0.055, 0.899, 0);
+        // 4 pés/rodízios inferiores + suportes pretos de dobradiça na base (ly = 0.000..0.028)
+        for (const [rxOff, rzOff] of [[-0.310, -0.395], [-0.310, 0.395], [0.290, -0.395], [0.290, 0.395]]) {
+          addFCyl(0.024, 0.022, 0.028, 14, matteCavityMat, rxOff, 0.014, rzOff);
+        }
+        addFBox(0.036, 0.022, 0.068, matteCavityMat, -0.320, 0.016, -0.335);
+        addFBox(0.036, 0.022, 0.068, matteCavityMat, -0.320, 0.016, 0.335);
+
+        // 3. Gavetão inferior full-width do Freezer (samsung_freezer_drawer) + rasgo horizontal de puxador cava embutido (zero puxadores cilíndricos!)
+        addFBox(0.092, 0.564, 0.906, blackInoxMat, -0.320, 0.312, 0, 'samsung_freezer_drawer');
+        addFBox(0.026, 0.014, 0.906, blackInoxMat, -0.353, 0.598, 0);
+        addFBox(0.054, 0.038, 0.904, matteCavityMat, -0.294, 0.615, 0, 'samsung_recessed_pocket_handle');
+        addFBox(0.024, 0.010, 0.898, blackInoxMat, -0.336, 0.626, 0, 'samsung_recessed_pocket_handle');
+        addFBox(0.030, 0.010, 0.046, materials.stainless, -0.334, 0.602, -0.415);
+        addFBox(0.030, 0.010, 0.046, materials.stainless, -0.334, 0.602, 0.415);
+
+        // Junta vertical central escura entre as 2 portas superiores French Door (ly = 0.634..1.778)
+        addFBox(0.082, 1.138, 0.010, matteCavityMat, -0.316, 1.206, 0);
+
+        // 4A. Porta Superior ESQUERDA do observador (lz > 0: intervalo +0.005..+0.453, centro lzL = +0.229 -> z = 11.214 > 10.985)
+        // Estruturada em 4 painéis blackInoxMat ao redor do nicho côncavo real de Água e Gelo (ly = 0.974..1.266, lz = +0.121..+0.337)
+        const lzL = 0.229;
+        addFBox(0.092, 0.512, 0.448, blackInoxMat, -0.320, 1.522, lzL);
+        addFBox(0.092, 0.340, 0.448, blackInoxMat, -0.320, 0.804, lzL);
+        addFBox(0.092, 0.292, 0.116, blackInoxMat, -0.320, 1.120, 0.395);
+        addFBox(0.092, 0.292, 0.116, blackInoxMat, -0.320, 1.120, 0.063);
+
+        // Paredes internas côncavas do nicho embutido (samsung_ice_water_dispenser) + gatilho curvo vertical (samsung_dispenser_paddle)
+        addFBox(0.016, 0.292, 0.216, matteCavityMat, -0.282, 1.120, lzL, 'samsung_ice_water_dispenser');
+        addFBox(0.078, 0.288, 0.012, matteCavityMat, -0.325, 1.120, 0.127, 'samsung_ice_water_dispenser');
+        addFBox(0.078, 0.288, 0.012, matteCavityMat, -0.325, 1.120, 0.331, 'samsung_ice_water_dispenser');
+        addFBox(0.080, 0.014, 0.216, matteCavityMat, -0.325, 1.259, lzL, 'samsung_ice_water_dispenser');
+        addFBox(0.082, 0.018, 0.216, matteCavityMat, -0.325, 0.983, lzL, 'samsung_ice_water_dispenser');
+        addFBox(0.056, 0.005, 0.188, materials.darkAppliance, -0.334, 0.994, lzL, 'samsung_ice_water_dispenser');
+        addFBox(0.048, 0.038, 0.096, materials.darkAppliance, -0.332, 1.234, lzL, 'samsung_ice_water_dispenser');
+        addFCyl(0.011, 0.009, 0.022, 12, materials.darkAppliance, -0.324, 1.206, lzL, 'samsung_ice_water_dispenser');
+
+        const paddleMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.138, 18), materials.darkAppliance);
+        paddleMesh.scale.set(0.42, 1.0, 1.0);
+        paddleMesh.position.set(-0.310, 1.116, lzL);
+        paddleMesh.userData.partRole = 'samsung_dispenser_paddle';
+        fg.add(paddleMesh);
+
+        // 4B. Porta Superior DIREITA do observador (lz < 0: intervalo -0.453..-0.005, centro lzR = -0.229 -> z = 10.756 < 10.985)
+        const lzR = -0.229;
+        addFBox(0.092, 1.144, 0.448, blackInoxMat, -0.320, 1.206, lzR);
+
+        // Emblema SAMSUNG nítido no canto superior direito da porta direita (samsung_logo_badge, desespelhado)
+        const logoCanvas = document.createElement('canvas');
+        logoCanvas.width = 256;
+        logoCanvas.height = 56;
+        const lCtx = logoCanvas.getContext('2d');
+        lCtx.save();
+        lCtx.translate(256, 0);
+        lCtx.scale(-1, 1);
+        lCtx.clearRect(0, 0, 256, 56);
+        lCtx.fillStyle = '#d8dee9';
+        lCtx.font = 'bold 28px sans-serif';
+        lCtx.textAlign = 'center';
+        lCtx.fillText('SAMSUNG', 128, 38);
+        lCtx.restore();
+        const logoTex = markAlbedoTexture(new THREE.CanvasTexture(logoCanvas));
+        const logoMat = new PhysMat({
+          color: 0xffffff,
+          map: logoTex,
+          emissive: new THREE.Color(0xd8dee9),
+          emissiveMap: logoTex,
+          emissiveIntensity: 0.18,
+          transparent: true,
+          roughness: 0.22,
+          metalness: 0.85,
+          side: THREE.DoubleSide
+        });
+        const logoPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.115, 0.025), logoMat);
+        logoPlane.rotation.y = -Math.PI / 2;
+        logoPlane.position.set(-0.369, 1.720, -0.352);
+        logoPlane.userData.partRole = 'samsung_logo_badge';
+        fg.add(logoPlane);
+
+        // Central Multimídia Vertical Family Hub Touchscreen (samsung_family_hub_screen) + grelha inferior de alto-falante
+        addFBox(0.006, 0.588, 0.276, matteCavityMat, -0.368, 1.214, lzR);
+        addFBox(0.004, 0.496, 0.264, materials.screenBlack, -0.3705, 1.254, lzR);
+        addFBox(0.004, 0.072, 0.264, matteCavityMat, -0.3705, 0.962, lzR);
+        for (let gy = 0; gy < 4; gy++) {
+          addFBox(0.002, 0.004, 0.244, materials.frameBlack, -0.3728, 0.942 + gy * 0.013, lzR);
+        }
+
+        // CanvasTexture 512x960 da interface Family Hub (desespelhada com ctx.translate(512,0); ctx.scale(-1,1))
+        const hubCanvas = document.createElement('canvas');
+        hubCanvas.width = 512;
+        hubCanvas.height = 960;
+        const hCtx = hubCanvas.getContext('2d');
+        hCtx.save();
+        hCtx.translate(512, 0);
+        hCtx.scale(-1, 1);
+
+        // 1. Fundo creme/off-white clean (#f5f2eb) + barra de relógio 09:45 no topo
+        hCtx.fillStyle = '#f5f2eb';
+        hCtx.fillRect(0, 0, 512, 960);
+        hCtx.fillStyle = '#26292e';
+        hCtx.font = 'bold 26px sans-serif';
+        hCtx.textAlign = 'center';
+        hCtx.fillText('09:45', 256, 46);
+        hCtx.fillStyle = '#646973';
+        hCtx.font = '12px sans-serif';
+        hCtx.fillText('Quarta, 1 de Dezembro  |  26 C', 256, 66);
+
+        // 2. Card fotográfico superior (cordilheira montanhosa ao amanhecer + assinatura manuscrita estilizada)
+        const skyGrad = hCtx.createLinearGradient(0, 84, 0, 424);
+        skyGrad.addColorStop(0, '#c8d6e5');
+        skyGrad.addColorStop(0.45, '#f2d7b6');
+        skyGrad.addColorStop(0.75, '#e8b688');
+        skyGrad.addColorStop(1, '#c99368');
+        hCtx.fillStyle = skyGrad;
+        hCtx.fillRect(28, 84, 456, 340);
+
+        // Nuvens suaves ao amanhecer
+        hCtx.fillStyle = 'rgba(255,248,238,0.55)';
+        hCtx.fillRect(48, 128, 220, 18);
+        hCtx.fillRect(190, 156, 240, 14);
+
+        // Cordilheira distante azulada
+        hCtx.fillStyle = '#9aa8b8';
+        hCtx.beginPath();
+        hCtx.moveTo(28, 320);
+        hCtx.lineTo(115, 268);
+        hCtx.lineTo(225, 294);
+        hCtx.lineTo(340, 250);
+        hCtx.lineTo(484, 282);
+        hCtx.lineTo(484, 424);
+        hCtx.lineTo(28, 424);
+        hCtx.closePath();
+        hCtx.fill();
+
+        // Cordilheira principal iluminada em tons terrosos/dourados
+        const mtnGrad = hCtx.createLinearGradient(28, 240, 484, 424);
+        mtnGrad.addColorStop(0, '#6d4c37');
+        mtnGrad.addColorStop(0.55, '#a8744c');
+        mtnGrad.addColorStop(1, '#4b3324');
+        hCtx.fillStyle = mtnGrad;
+        hCtx.beginPath();
+        hCtx.moveTo(28, 424);
+        hCtx.lineTo(28, 368);
+        hCtx.lineTo(148, 312);
+        hCtx.lineTo(246, 336);
+        hCtx.lineTo(382, 244);
+        hCtx.lineTo(452, 272);
+        hCtx.lineTo(484, 248);
+        hCtx.lineTo(484, 424);
+        hCtx.closePath();
+        hCtx.fill();
+
+        // Assinatura estilizada no canto superior direito da foto
+        hCtx.fillStyle = '#c26d43';
+        hCtx.font = 'italic 22px serif';
+        hCtx.textAlign = 'right';
+        hCtx.fillText('Last', 426, 134);
+        hCtx.fillText('summer vacation', 466, 158);
+
+        // 3. Seção central branca: Calendário mensal à esquerda + lista de compromissos à direita
+        hCtx.fillStyle = '#ffffff';
+        hCtx.fillRect(28, 434, 456, 244);
+        hCtx.fillStyle = '#1e293b';
+        hCtx.font = 'bold 13px sans-serif';
+        hCtx.textAlign = 'left';
+        hCtx.fillText('DEZEMBRO', 48, 462);
+
+        const weekDays = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
+        hCtx.font = 'bold 10px sans-serif';
+        hCtx.textAlign = 'center';
+        weekDays.forEach((wd, wi) => {
+          hCtx.fillStyle = wi === 0 ? '#ef4444' : '#64748b';
+          hCtx.fillText(wd, 56 + wi * 28, 486);
+        });
+        hCtx.font = '10px sans-serif';
+        for (let day = 1; day <= 31; day++) {
+          const slot = day + 1;
+          const dc = slot % 7;
+          const dr = Math.floor(slot / 7);
+          const dx = 56 + dc * 28;
+          const dy = 512 + dr * 28;
+          if (day === 15) {
+            hCtx.fillStyle = '#3b82f6';
+            hCtx.beginPath();
+            hCtx.arc(dx, dy - 3, 10, 0, Math.PI * 2);
+            hCtx.fill();
+            hCtx.fillStyle = '#ffffff';
+          } else {
+            hCtx.fillStyle = '#334155';
+          }
+          hCtx.fillText(String(day), dx, dy);
+        }
+
+        // Lista de compromissos à direita do calendário
+        const events = [
+          ['#f59e0b', '09:00  Cafe em familia'],
+          ['#3b82f6', '14:30  Projeto e interiores'],
+          ['#10b981', '19:30  Jantar gourmet']
+        ];
+        events.forEach(([barCol, label], ei) => {
+          const ey = 492 + ei * 52;
+          hCtx.fillStyle = barCol;
+          hCtx.fillRect(278, ey - 12, 4, 30);
+          hCtx.fillStyle = '#334155';
+          hCtx.font = '12px sans-serif';
+          hCtx.textAlign = 'left';
+          hCtx.fillText(label, 292, ey + 7);
+          hCtx.fillStyle = '#e2e8f0';
+          hCtx.fillRect(278, ey + 26, 184, 1);
+        });
+
+        // 4. Seção inferior: miniatura de foto familiar/jardim, nota adesiva bege e 3 ícones circulares coloridos
+        hCtx.fillStyle = '#4d5d3b';
+        hCtx.fillRect(306, 696, 166, 118);
+        hCtx.fillStyle = '#c89d66';
+        hCtx.fillRect(322, 712, 92, 74);
+        hCtx.fillStyle = '#2f4726';
+        hCtx.beginPath();
+        hCtx.arc(432, 766, 32, 0, Math.PI * 2);
+        hCtx.fill();
+
+        // Nota adesiva bege (sticky note) sobreposta
+        hCtx.fillStyle = 'rgba(0,0,0,0.10)';
+        hCtx.fillRect(230, 742, 138, 134);
+        hCtx.fillStyle = '#dfd6c7';
+        hCtx.fillRect(224, 736, 138, 134);
+        hCtx.fillStyle = '#2d3138';
+        hCtx.font = 'bold 12px sans-serif';
+        hCtx.textAlign = 'left';
+        hCtx.fillText('3rd of July', 240, 766);
+        hCtx.font = '11px sans-serif';
+        hCtx.fillText('Cafe em graos', 240, 788);
+        hCtx.fillText('Agua com gas', 240, 808);
+        hCtx.fillText('Frutas frescas', 240, 828);
+
+        // 3 ícones circulares coloridos de apps no canto inferior esquerdo (roxo, rosa/coral e verde-água)
+        const appIcons = [
+          { x: 68, col: '#6366f1', label: 'Apps' },
+          { x: 128, col: '#ec4899', label: 'Galeria' },
+          { x: 188, col: '#14b8a6', label: 'Receitas' }
+        ];
+        for (const ic of appIcons) {
+          hCtx.fillStyle = ic.col;
+          hCtx.beginPath();
+          hCtx.arc(ic.x, 856, 20, 0, Math.PI * 2);
+          hCtx.fill();
+          hCtx.fillStyle = '#ffffff';
+          hCtx.fillRect(ic.x - 6, 850, 5, 5);
+          hCtx.fillRect(ic.x + 1, 850, 5, 5);
+          hCtx.fillRect(ic.x - 6, 857, 5, 5);
+          hCtx.fillRect(ic.x + 1, 857, 5, 5);
+          hCtx.fillStyle = '#64748b';
+          hCtx.font = '9px sans-serif';
+          hCtx.textAlign = 'center';
+          hCtx.fillText(ic.label, ic.x, 890);
+        }
+
+        // Reflexo sutil de vidro vertical sobre o painel Family Hub
+        hCtx.fillStyle = 'rgba(255,255,255,0.05)';
+        hCtx.beginPath();
+        hCtx.moveTo(0, 0);
+        hCtx.lineTo(180, 0);
+        hCtx.lineTo(95, 960);
+        hCtx.lineTo(0, 960);
+        hCtx.closePath();
+        hCtx.fill();
+
+        hCtx.restore();
+
+        const hubTex = markAlbedoTexture(new THREE.CanvasTexture(hubCanvas));
+        const hubScreenMat = new PhysMat({
+          color: 0xd8dce3,
+          map: hubTex,
+          emissive: new THREE.Color(0xffffff),
+          emissiveMap: hubTex,
+          emissiveIntensity: 0.16,
+          roughness: 0.22,
+          metalness: 0.02,
+          clearcoat: 0.35,
+          clearcoatRoughness: 0.16,
+          envMapIntensity: 0.25,
+          side: THREE.DoubleSide
+        });
+        const hubScreenPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.236, 0.456), hubScreenMat);
+        hubScreenPlane.rotation.y = -Math.PI / 2;
+        hubScreenPlane.position.set(-0.374, 1.256, lzR);
+        hubScreenPlane.userData.partRole = 'samsung_family_hub_screen';
+        fg.add(hubScreenPlane);
+
+        parent.add(fg);
+        return fg;
+      }
+
+      createSamsungFamilyHubFridge(g, 12.34, y0, 10.985);
+      // Armário aéreo em Freijó nivelado com a Torre Quente (topo y0 + 2.58 m) respeitando a altura 1.778 m da Samsung
+      addBoxPart(g, 0.64, 0.78, 0.908, materials.woodDoor, 12.42, y0 + 2.19, 10.985);
+      addBoxPart(g, 0.02, 0.75, 0.445, materials.woodPortal, 12.09, y0 + 2.19, 10.758);
+      addBoxPart(g, 0.02, 0.75, 0.445, materials.woodPortal, 12.09, y0 + 2.19, 11.212);
 
       // 4. ILHA GOURMET EM CASCATA DE PEDRA CALACATTA (ix = 10.53, iz = 12.30, 1.00 x 2.20 m) COM BALCÃO OESTE (x = 10.03) E 3 BANQUETAS DE LUXO (ilha_banqueta)
       const ix = 10.53, iz = 12.30;
@@ -15669,13 +16695,13 @@
         id: 'look_closet',
         chapterIdx: 9,
         roomKey: 'master',
-        label: 'Closet • Vitrines Fumê & LED',
+        label: 'Closet • Claraboia Zenital & Vitrines Fumê',
         type: 'look',
         durationSec: 4.0,
         pos: [4.85, 2.02, 20.52],
         lookPoints: [
-          [4.85, 1.52, 22.85],
-          [4.35, 1.52, 22.70],
+          [4.88, 1.56, 22.85],
+          [4.92, 2.75, 21.95],
           [5.40, 1.58, 22.40]
         ]
       },
