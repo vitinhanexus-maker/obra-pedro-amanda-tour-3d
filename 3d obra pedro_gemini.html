@@ -1193,6 +1193,27 @@
       pointer-events: none !important;
     }
 
+    /* Ocultar todos os ícones e textos (tela 100% limpa, preservando controle livre ou tour) */
+    body.hud-hidden .header-bar,
+    body.hud-hidden .teleport-bar,
+    body.hud-hidden .room-renders-dock,
+    body.hud-hidden .render-match-stage,
+    body.hud-hidden .archviz-presets-bar,
+    body.hud-hidden .tour-cinematic-card,
+    body.hud-hidden .room-indicator,
+    body.hud-hidden .controls-hint,
+    body.hud-hidden .mobile-touch-hint,
+    body.hud-hidden .touch-joystick-zone,
+    body.hud-hidden .minimap-container,
+    body.hud-hidden .style-toast,
+    body.hud-hidden .btn-exit-presentation,
+    body.hud-hidden .cinema-rec-badge,
+    body.hud-hidden .reticle {
+      opacity: 0 !important;
+      visibility: hidden !important;
+      pointer-events: none !important;
+    }
+
     /* Menu Lateral Direito de Fotos Renderizadas por Cômodo */
     .room-renders-dock {
       position: fixed;
@@ -1660,6 +1681,7 @@
     <symbol id="ico-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
     <symbol id="ico-refresh" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8m0-5v5h-5"/></symbol>
     <symbol id="ico-touch" viewBox="0 0 24 24"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V11m0-1.5a1.5 1.5 0 0 1 3 0V11m0-1a1.5 1.5 0 0 1 3 0v5.5a5.5 5.5 0 0 1-5.5 5.5h-1A5.5 5.5 0 0 1 5 15.5V13a1.5 1.5 0 0 1 3 0Z"/></symbol>
+    <symbol id="ico-eye-off" viewBox="0 0 24 24"><path d="M3 3l18 18M10.58 10.58a2 2 0 0 0 2.84 2.84M9.88 5.09A10.94 10.94 0 0 1 12 4.9c5 0 9.27 3.11 11 7.5a11.8 11.8 0 0 1-4.18 5.19M6.61 6.61A11.84 11.84 0 0 0 1 12.4c1.73 4.39 6 7.5 11 7.5 1.55 0 3.03-.31 4.39-.88"/></symbol>
     <symbol id="ico-whatsapp" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91C2.13 13.66 2.59 15.36 3.45 16.86L2.05 22L7.3 20.62C8.75 21.41 10.38 21.83 12.04 21.83C17.5 21.83 21.95 17.38 21.95 11.92C21.95 9.27 20.92 6.78 19.05 4.91C17.18 3.04 14.69 2 12.04 2M12.05 3.67C14.25 3.67 16.31 4.53 17.87 6.09C19.42 7.65 20.28 9.72 20.28 11.92C20.28 16.46 16.58 20.15 12.04 20.15C10.56 20.15 9.11 19.76 7.85 19L7.55 18.83L4.43 19.65L5.26 16.61L5.06 16.29C4.24 14.99 3.81 13.47 3.81 11.91C3.81 7.37 7.5 3.67 12.05 3.67Z"/></symbol>
   </svg>
 
@@ -8100,6 +8122,12 @@
         <span id="btn-presentation-text">Apresentação</span>
       </button>
 
+      <!-- Ocultar todos os ícones e textos -->
+      <button class="btn-action" id="btn-hide-hud" type="button" aria-pressed="false" title="Oculta todos os ícones e textos da tela (pressione Esc, H ou dê duplo clique para reexibir).">
+        <svg class="ui-icon ui-icon--md" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-eye-off"></use></svg>
+        <span id="btn-hide-hud-text">Ocultar Ícones</span>
+      </button>
+
       <!-- Link da vista atual -->
       <button class="btn-action" id="btn-share" type="button" title="Copia um link que abre esta mesma vista.">
         <svg class="ui-icon ui-icon--md" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-link"></use></svg>
@@ -8207,7 +8235,7 @@
   <div class="controls-hint">
     <div><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> para caminhar</div>
     <div><kbd>Mouse</kbd> para olhar em volta</div>
-    <div><kbd>R</kbd> recentrar • <kbd>P</kbd> apresentação</div>
+    <div><kbd>R</kbd> recentrar • <kbd>P</kbd> apresentação • <kbd>H</kbd> ocultar ícones</div>
   </div>
 
   <!-- Mini-mapa Interativo -->
@@ -8304,6 +8332,7 @@
     let createSobelNormalMap, applyQualityTier, setupPhysicalEnvironment, setupPostProcessing, setupSocialAreaLights, animateFn;
     let CINEMA_DURATION_SEC, CINEMA_FOV, CINEMA_WAYPOINTS, HUMAN_WALK_SEGMENTS, TOUR_CHAPTERS, evaluateHumanWalk, evaluateCinemaSpline, startCinemaRecording, startManualRecording, stopCinemaRecording, isCinemaRecording = false, isManualRecording = false;
     let startHeroTour, stopHeroTour, isHeroTourRunning = false;
+    let setHudHidden, isHudHidden = false;
     let wallColliders, facadeSpotlights;
 
     function __startTourApp() {
@@ -14836,8 +14865,8 @@
     let isPointerLocked = false;
 
     player = {
-      pos: new THREE.Vector3(wx(4.6), 2.05, 1.0),
-      rot: new THREE.Euler(0, Math.PI, 0, 'YXZ'),
+      pos: new THREE.Vector3(wx(6.50), 2.00, -8.50),
+      rot: new THREE.Euler(0.012, Math.PI, 0, 'YXZ'),
       speed: 4.5,
       runMultiplier: 1.8
     };
@@ -14921,9 +14950,15 @@
       } else if (e.code === 'KeyP') {
         e.preventDefault();
         setPresentationMode(!isPresentationMode);
+      } else if (e.code === 'KeyH') {
+        e.preventDefault();
+        setHudHidden(!isHudHidden);
       } else if (e.code === 'KeyT') {
         e.preventDefault();
         btnToggleView.click();
+      } else if (e.code === 'Escape' && isHudHidden) {
+        e.preventDefault();
+        setHudHidden(false);
       } else if (e.code === 'Escape' && isCinemaRecording) {
         e.preventDefault();
         stopCinemaRecording();
@@ -15124,9 +15159,36 @@
     btnPresentation.addEventListener('click', () => setPresentationMode(!isPresentationMode));
     btnExitPresentation.addEventListener('click', () => setPresentationMode(false));
 
+    // Ocultar todos os ícones e textos (tela 100% limpa sem iniciar ou parar o tour)
+    const btnHideHud = document.getElementById('btn-hide-hud');
+    const btnHideHudText = document.getElementById('btn-hide-hud-text');
+
+    setHudHidden = function setHudHidden(on) {
+      isHudHidden = Boolean(on);
+      setBodyClassSafe('hud-hidden', isHudHidden);
+      if (btnHideHud) {
+        btnHideHud.classList.toggle('active', isHudHidden);
+        btnHideHud.setAttribute('aria-pressed', String(isHudHidden));
+      }
+      if (btnHideHudText) {
+        btnHideHudText.textContent = isHudHidden ? 'Exibir Ícones' : 'Ocultar Ícones';
+      }
+      if (isHudHidden && document.exitPointerLock && document.pointerLockElement) {
+        document.exitPointerLock();
+      }
+    };
+    window.setHudHidden = setHudHidden;
+
+    if (btnHideHud) {
+      btnHideHud.addEventListener('click', () => setHudHidden(!isHudHidden));
+    }
+    container.addEventListener('dblclick', () => {
+      if (isHudHidden) setHudHidden(false);
+    });
+
     // Teleporte em perspectiva humana real (olhos a 1,62 m acima do piso local +0,38/+0,40 m)
     const roomCoordinates = {
-      fachada:    { pos: [6.50, 2.05, -7.80], rot: [-0.01, Math.PI] },
+      fachada:    { pos: [6.50, 2.00, -8.50], rot: [0.012, Math.PI] },
       sala:       { pos: [5.55, 2.02, 6.85],  rot: [-0.09, -1.05] },
       escritorio: { pos: [4.48, 2.02, 5.86],  rot: [-0.14, -0.96] },
       lavabo:     { pos: [6.40, 2.00, 7.92],  rot: [-0.14, 1.66] },
@@ -15162,8 +15224,8 @@
       if (isHeroTourRunning) stopHeroTour();
       if (isTopDownView) setTopDownView(false, false);
       camera.up.set(0, 1, 0);
-      player.pos.set(wx(4.6), 2.05, 1.0);
-      player.rot.set(0, Math.PI, 0);
+      player.pos.set(wx(6.50), 2.00, -8.50);
+      player.rot.set(0.012, Math.PI, 0);
       camera.position.copy(player.pos);
       camera.rotation.copy(player.rot);
       showToast('Vista recentrada');
@@ -16059,6 +16121,10 @@
     });
     document.addEventListener('keydown', event => {
       if (event.key !== 'Escape') return;
+      if (isHudHidden) {
+        setHudHidden(false);
+        return;
+      }
       closeOriginalRender();
       if (isCinemaRecording) {
         stopCinemaRecording();
@@ -16147,9 +16213,9 @@
       {
         chapterIdx: 0,
         roomKey: 'fachada',
-        title: '1. Entrada Social & Hall',
-        metric: 'Recuo 4,40 m • Porta pivotante 1,20 × 3,00 m • PD 3,00 m',
-        highlight: 'Chegada caminhando pela calçada até atravessar a porta pivotante ripada, com Pedra Moledo 3D esculpida e pórtico iluminado.'
+        title: '1. Fachada Completa & Entrada Social',
+        metric: 'Frente 13,00 m • Recuo 4,40 m • Porta pivotante 1,20 × 3,00 m',
+        highlight: 'Vista ampla da rua enquadrando toda a fachada em Pedra Moledo 3D, marquise dupla em Freijó e garagem, caminhando até a porta pivotante.'
       },
       {
         chapterIdx: 1,
@@ -16231,20 +16297,28 @@
     ];
 
     HUMAN_WALK_SEGMENTS = [
-      // Cap. 0 — Entrada Social -> Hall (porta_entrada x=5.48, z=4.474, w=1.20)
+      // Cap. 0 — Fachada Completa vista de longe da rua -> Entrada Social -> Hall (porta_entrada x=5.48, z=4.474, w=1.20)
       {
         id: 'walk_entrada_hall',
         chapterIdx: 0,
         roomKey: 'fachada',
-        label: 'Entrada Social & Pórtico',
+        label: 'Fachada Completa & Entrada Social',
         type: 'walk',
-        durationSec: 6.5,
+        durationSec: 13.4,
         points: [
+          [6.50, 2.00, -9.80],
+          [6.50, 2.00, -7.80],
+          [6.22, 2.00, -4.40],
+          [5.78, 1.99, -0.80],
           [5.48, 1.98, 1.85],
           [5.48, 2.00, 4.474],
           [5.48, 2.02, 5.65]
         ],
         lookPoints: [
+          [6.50, 2.18, 4.40],
+          [6.35, 2.18, 4.40],
+          [5.85, 2.12, 4.45],
+          [5.55, 2.02, 4.80],
           [5.48, 1.96, 6.20],
           [5.35, 1.92, 7.10],
           [3.10, 1.68, 5.10]
