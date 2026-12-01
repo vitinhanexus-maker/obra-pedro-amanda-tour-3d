@@ -1426,8 +1426,11 @@
       box-shadow: 0 10px 28px rgba(0, 0, 0, 0.48);
     }
     .render-match-stage[data-mode="3d"] .render-match-viewport,
-    .render-match-stage[data-mode="3d"] .render-match-Sliders {
-      display: none;
+    .render-match-stage[data-mode="3d"] .render-match-Sliders,
+    .render-match-stage[data-mode="card"] .render-match-Sliders,
+    .render-match-Sliders label[hidden],
+    .render-match-viewport [hidden] {
+      display: none !important;
     }
     .render-match-topbar {
       display: flex;
