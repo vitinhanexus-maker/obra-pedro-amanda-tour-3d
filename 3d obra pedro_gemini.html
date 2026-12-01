@@ -952,6 +952,28 @@
       .btn-tour-nav {
         min-height: 44px;
       }
+      .room-renders-dock {
+        top: auto;
+        bottom: max(12px, env(safe-area-inset-bottom, 12px));
+        left: max(12px, env(safe-area-inset-left, 12px));
+        right: 160px;
+        width: auto;
+        max-height: 46vh;
+      }
+      .room-renders-dock.collapsed .room-renders-body {
+        display: none;
+      }
+      .btn-dock-toggle,
+      .btn-dock-filter,
+      .btn-room-render-card,
+      .btn-match-mode,
+      .btn-match-close {
+        min-height: 44px;
+      }
+      .render-match-stage {
+        max-width: calc(100vw - 24px);
+        max-height: 54vh;
+      }
     }
 
     /* Foco visível e dicas de navegação */
@@ -1159,6 +1181,8 @@
     /* Modo apresentação: só a maquete, o cartão do tour e a saída */
     body.presentation-mode .header-bar,
     body.presentation-mode .teleport-bar,
+    body.presentation-mode .room-renders-dock,
+    body.presentation-mode .render-match-stage,
     body.presentation-mode .archviz-presets-bar,
     body.presentation-mode .minimap-container,
     body.presentation-mode .controls-hint,
@@ -1167,6 +1191,369 @@
     body.presentation-mode .room-indicator {
       opacity: 0 !important;
       pointer-events: none !important;
+    }
+
+    /* Menu Lateral Direito de Fotos Renderizadas por Cômodo */
+    .room-renders-dock {
+      position: fixed;
+      top: calc(var(--presets-top, 128px) + 52px);
+      right: max(16px, env(safe-area-inset-right, 16px));
+      width: 256px;
+      max-height: calc(100vh - var(--presets-top, 128px) - 292px);
+      z-index: 92;
+      display: flex;
+      flex-direction: column;
+      background: var(--ui-surface-strong);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--ui-border-strong);
+      border-radius: 14px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.52);
+      color: var(--ui-text-primary);
+      overflow: hidden;
+      pointer-events: auto;
+    }
+    .room-renders-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 9px 11px;
+      border-bottom: 1px solid var(--ui-border);
+      background: rgba(15, 23, 42, 0.78);
+    }
+    .room-renders-title-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+    .room-renders-title {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #f8fafc;
+      white-space: nowrap;
+    }
+    .room-renders-sub {
+      font-size: 10px;
+      color: #7dd3fc;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .btn-dock-toggle {
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid var(--ui-border);
+      color: var(--ui-text-secondary);
+      border-radius: 8px;
+      padding: 5px 8px;
+      font: inherit;
+      font-size: 10.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color var(--ui-transition-fast), border-color var(--ui-transition-fast), color var(--ui-transition-fast);
+    }
+    .btn-dock-toggle:hover {
+      background: #1e293b;
+      border-color: var(--ui-accent-sky);
+      color: #f8fafc;
+    }
+    .room-renders-toolbar {
+      display: flex;
+      gap: 5px;
+      padding: 7px 10px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      background: rgba(15, 23, 42, 0.45);
+    }
+    .btn-dock-filter {
+      flex: 1 1 0;
+      background: rgba(30, 41, 59, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: var(--ui-text-secondary);
+      border-radius: 8px;
+      padding: 5px 7px;
+      font: inherit;
+      font-size: 10.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color var(--ui-transition-fast), border-color var(--ui-transition-fast), color var(--ui-transition-fast);
+    }
+    .btn-dock-filter:hover {
+      background: #1e293b;
+      color: #f8fafc;
+    }
+    .btn-dock-filter.active {
+      background: rgba(37, 99, 235, 0.28);
+      border-color: rgba(56, 189, 248, 0.68);
+      color: #e0f2fe;
+    }
+    .room-renders-body {
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      padding: 8px;
+      gap: 8px;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
+    }
+    .room-renders-dock.collapsed .room-renders-toolbar,
+    .room-renders-dock.collapsed .room-renders-body {
+      display: none;
+    }
+    .room-render-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      padding: 6px;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.45);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    .room-render-group.is-current-room {
+      background: rgba(30, 58, 138, 0.24);
+      border-color: rgba(56, 189, 248, 0.48);
+    }
+    .room-render-group-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #cbd5e1;
+      padding: 0 3px;
+    }
+    .room-render-group.is-current-room .room-render-group-header {
+      color: #7dd3fc;
+    }
+    .btn-room-render-card {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      padding: 5px 7px;
+      border-radius: 9px;
+      background: rgba(15, 23, 42, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      color: var(--ui-text-primary);
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+      transition: background-color var(--ui-transition-fast), border-color var(--ui-transition-fast);
+    }
+    .btn-room-render-card:hover {
+      background: rgba(30, 41, 59, 0.95);
+      border-color: rgba(245, 158, 11, 0.55);
+    }
+    .btn-room-render-card.active {
+      background: rgba(245, 158, 11, 0.18);
+      border-color: var(--ui-accent-gold);
+      box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.35);
+    }
+    .room-render-thumb {
+      width: 52px;
+      height: 36px;
+      object-fit: cover;
+      border-radius: 6px;
+      flex-shrink: 0;
+      background: #0f172a;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    .room-render-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+    .room-render-name {
+      font-size: 11px;
+      font-weight: 600;
+      color: #f8fafc;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .room-render-hint {
+      font-size: 9.5px;
+      color: var(--ui-text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Quadro de Enquadramento Sincronizado da Foto Renderizada sobre o Local 3D */
+    .render-match-stage {
+      position: fixed;
+      top: 52%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 88;
+      display: flex;
+      flex-direction: column;
+      width: min(62vw, calc(100vw - 540px));
+      max-height: calc(100vh - 210px);
+      border-radius: 14px;
+      border: 1.5px solid rgba(245, 158, 11, 0.72);
+      box-shadow: 0 20px 55px rgba(0, 0, 0, 0.62);
+      overflow: hidden;
+      pointer-events: none;
+    }
+    .render-match-stage[hidden] {
+      display: none !important;
+    }
+    .render-match-stage[data-mode="card"] {
+      top: calc(var(--presets-top, 128px) + 52px);
+      left: auto;
+      right: 282px;
+      transform: none;
+      width: min(350px, 34vw);
+      max-height: 56vh;
+      background: rgba(5, 8, 15, 0.92);
+      pointer-events: auto;
+    }
+    .render-match-stage[data-mode="3d"] {
+      top: calc(var(--presets-top, 128px) + 52px);
+      left: 50%;
+      transform: translateX(-50%);
+      width: auto;
+      max-width: min(560px, calc(100vw - 540px));
+      border-color: rgba(56, 189, 248, 0.6);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.48);
+    }
+    .render-match-stage[data-mode="3d"] .render-match-viewport,
+    .render-match-stage[data-mode="3d"] .render-match-Sliders {
+      display: none;
+    }
+    .render-match-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 7px 10px;
+      background: rgba(9, 14, 26, 0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+      pointer-events: auto;
+    }
+    .render-match-caption {
+      font-size: 11px;
+      font-weight: 700;
+      color: #fde68a;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 240px;
+    }
+    .render-match-modes {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    .btn-match-mode,
+    .btn-match-close {
+      background: rgba(30, 41, 59, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #e2e8f0;
+      border-radius: 7px;
+      padding: 4px 8px;
+      font: inherit;
+      font-size: 10.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: background-color var(--ui-transition-fast), border-color var(--ui-transition-fast);
+    }
+    .btn-match-mode:hover,
+    .btn-match-close:hover {
+      background: #1e293b;
+      border-color: #7dd3fc;
+    }
+    .btn-match-mode.active {
+      background: rgba(245, 158, 11, 0.25);
+      border-color: var(--ui-accent-gold);
+      color: #fef3c7;
+    }
+    .btn-match-close {
+      border-color: rgba(248, 113, 113, 0.45);
+      color: #fecaca;
+    }
+    .render-match-viewport {
+      position: relative;
+      width: 100%;
+      aspect-ratio: var(--render-aspect, 1.5);
+      max-height: calc(100vh - 290px);
+      overflow: hidden;
+      background: transparent;
+      pointer-events: none;
+    }
+    .render-match-stage[data-mode="card"] .render-match-viewport {
+      background: #05080f;
+      pointer-events: auto;
+    }
+    .render-match-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      user-select: none;
+      -webkit-user-drag: none;
+    }
+    .render-match-divider {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: var(--split-pct, 50%);
+      width: 2.5px;
+      background: #fbbf24;
+      box-shadow: 0 0 12px rgba(0, 0, 0, 0.9);
+      pointer-events: none;
+    }
+    .render-match-tag-left,
+    .render-match-tag-right {
+      position: absolute;
+      bottom: 8px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 9.5px;
+      font-weight: 700;
+      background: rgba(9, 14, 26, 0.84);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #f8fafc;
+      pointer-events: none;
+    }
+    .render-match-tag-left { left: 10px; color: #fde68a; }
+    .render-match-tag-right { right: 10px; color: #7dd3fc; }
+    .render-match-Sliders {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 12px;
+      background: rgba(9, 14, 26, 0.92);
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      font-size: 10.5px;
+      color: #cbd5e1;
+      pointer-events: auto;
+    }
+    .render-match-Sliders label {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex: 1 1 auto;
+      font-weight: 600;
+    }
+    .render-match-Sliders input[type="range"] {
+      flex: 1 1 auto;
+      accent-color: #f59e0b;
+      cursor: pointer;
     }
     body.presentation-mode #canvas-container { cursor: none; }
     .btn-exit-presentation {
@@ -1209,7 +1596,12 @@
       .cinema-studio-pill .btn-manual-video,
       .btn-tour-nav,
       .cinema-rec-stop-btn,
-      .btn-exit-presentation { min-height: 44px; }
+      .btn-exit-presentation,
+      .btn-dock-toggle,
+      .btn-dock-filter,
+      .btn-room-render-card,
+      .btn-match-mode,
+      .btn-match-close { min-height: 44px; }
       .time-slider-container { min-height: 44px; }
       .slider-time { height: 44px; padding: 19px 0; background-clip: content-box; }
       .slider-time::-webkit-slider-thumb { width: 24px; height: 24px; }
@@ -7614,6 +8006,7 @@
     <button class="btn-archviz-preset" data-preset="foto18" type="button" aria-pressed="false" title="Posiciona a câmera na Suíte 1."><svg class="ui-icon ui-icon--amber" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-bed"></use></svg><span>Foto 18 • Suíte 1</span></button>
     <button class="btn-archviz-preset" data-preset="foto19" type="button" aria-pressed="false" title="Posiciona a câmera na Suíte 2."><svg class="ui-icon ui-icon--amber" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-bed"></use></svg><span>Foto 19 • Suíte 2</span></button>
     <button class="btn-archviz-preset" data-preset="foto20" type="button" aria-pressed="false" title="Posiciona a câmera da piscina em direção à cozinha gourmet."><svg class="ui-icon ui-icon--amber" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-waves"></use></svg><span>Foto 20 • Piscina → Cozinha</span></button>
+    <button class="btn-archviz-preset" data-preset="foto21" type="button" aria-pressed="false" title="Posiciona a câmera na elevação frontal da fachada."><svg class="ui-icon ui-icon--amber" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-home"></use></svg><span>Foto 21 • Elevação</span></button>
     <button class="btn-archviz-preset btn-open-render" id="btn-open-render" type="button" disabled aria-disabled="true" title="Abre o render oficial do autor para a foto selecionada."><svg class="ui-icon ui-icon--sky" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-image"></use></svg><span>Render oficial</span></button>
   </div>
 
@@ -7731,6 +8124,56 @@
     <button class="btn-teleport" type="button" data-room="suite2"><svg class="ui-icon ui-icon--sky" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-bed"></use></svg><span>Suíte João Henrique</span><span class="pd-tag">nome proposto</span></button>
     <button class="btn-teleport" type="button" data-room="master"><svg class="ui-icon ui-icon--sky" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-crown"></use></svg><span>Suíte Master</span><span class="pd-tag">Master</span></button>
   </nav>
+
+  <!-- Menu Lateral Direito: Fotos Renderizadas por Cômodo -->
+  <aside class="room-renders-dock" id="room-renders-dock" aria-label="Fotos renderizadas por cômodo">
+    <div class="room-renders-header">
+      <div class="room-renders-title-wrap">
+        <div class="room-renders-title">
+          <svg class="ui-icon ui-icon--amber" viewBox="0 0 24 24" aria-hidden="true"><use href="#ico-image"></use></svg>
+          <span>Fotos por Cômodo</span>
+        </div>
+        <div class="room-renders-sub" id="room-renders-current-label">Cômodo atual • 21 renders</div>
+      </div>
+      <button class="btn-dock-toggle" id="btn-dock-toggle" type="button" aria-expanded="true" title="Recolher ou expandir lista de fotos renderizadas">Ocultar</button>
+    </div>
+    <div class="room-renders-toolbar" role="group" aria-label="Filtro de fotos renderizadas">
+      <button class="btn-dock-filter active" id="btn-dock-filter-all" data-filter="all" type="button" aria-pressed="true">Cômodo no Topo (21)</button>
+      <button class="btn-dock-filter" id="btn-dock-filter-room" data-filter="room" type="button" aria-pressed="false">Só Este Cômodo</button>
+    </div>
+    <div class="room-renders-body" id="room-renders-body"></div>
+  </aside>
+
+  <!-- Quadro de Enquadramento Sincronizado da Foto Renderizada com o Local do 3D -->
+  <div class="render-match-stage" id="render-match-stage" data-mode="split" hidden aria-hidden="true" role="region" aria-label="Foto renderizada enquadrada com o local do 3D">
+    <div class="render-match-topbar">
+      <span class="render-match-caption" id="render-match-caption">Foto Renderizada × Local 3D</span>
+      <div class="render-match-modes" role="group" aria-label="Modo de enquadramento da foto no 3D">
+        <button class="btn-match-mode active" type="button" data-match-mode="split" aria-pressed="true">50/50 no 3D</button>
+        <button class="btn-match-mode" type="button" data-match-mode="blend" aria-pressed="false">Fusão</button>
+        <button class="btn-match-mode" type="button" data-match-mode="card" aria-pressed="false">Ao Lado</button>
+        <button class="btn-match-mode" type="button" data-match-mode="3d" aria-pressed="false">Só 3D</button>
+        <button class="btn-match-mode" id="btn-match-fullscreen" type="button" title="Ampliar foto renderizada em tela cheia">Ampliar</button>
+        <button class="btn-match-close" id="btn-close-render-match" type="button" title="Fechar moldura mantendo a câmera neste local do 3D">Fechar</button>
+      </div>
+    </div>
+    <div class="render-match-viewport" id="render-match-viewport">
+      <img class="render-match-img" id="render-match-img" alt="Foto renderizada alinhada com o 3D">
+      <div class="render-match-divider" id="render-match-divider" aria-hidden="true"></div>
+      <span class="render-match-tag-left" id="render-match-tag-left">Foto Renderizada</span>
+      <span class="render-match-tag-right" id="render-match-tag-right">Local no 3D</span>
+    </div>
+    <div class="render-match-Sliders" id="render-match-sliders">
+      <label id="render-match-split-wrap" for="render-match-split-slider">
+        <span>Cortina 3D</span>
+        <input type="range" id="render-match-split-slider" min="0" max="100" value="50" aria-label="Divisor entre foto renderizada e modelo 3D">
+      </label>
+      <label id="render-match-opacity-wrap" for="render-match-opacity-slider" hidden>
+        <span>Opacidade</span>
+        <input type="range" id="render-match-opacity-slider" min="10" max="100" value="58" aria-label="Opacidade da foto renderizada sobre o 3D">
+      </label>
+    </div>
+  </div>
 
   <!-- Card Cinemático do Tour -->
   <div class="tour-cinematic-card" id="tour-card">
@@ -7856,7 +8299,8 @@
     let materials, houseGroup, ceilingsGroup, roofsGroup, technicalGroup, worldRoot;
     let scene, camera, renderer, composer, qualityTier, player, tourArchitecture;
     let createSobelNormalMap, applyQualityTier, setupPhysicalEnvironment, setupPostProcessing, setupSocialAreaLights, animateFn;
-    let CINEMA_DURATION_SEC, CINEMA_FOV, CINEMA_WAYPOINTS, evaluateCinemaSpline, startCinemaRecording, startManualRecording, stopCinemaRecording, isCinemaRecording = false, isManualRecording = false;
+    let CINEMA_DURATION_SEC, CINEMA_FOV, CINEMA_WAYPOINTS, HUMAN_WALK_SEGMENTS, TOUR_CHAPTERS, evaluateHumanWalk, evaluateCinemaSpline, startCinemaRecording, startManualRecording, stopCinemaRecording, isCinemaRecording = false, isManualRecording = false;
+    let startHeroTour, stopHeroTour, isHeroTourRunning = false;
     let wallColliders, facadeSpotlights;
 
     function __startTourApp() {
@@ -7881,6 +8325,7 @@
       init() {
         if (this.ctx) return;
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (typeof AudioCtx !== 'function') return;
         this.ctx = new AudioCtx();
         this.filter = this.ctx.createBiquadFilter();
         this.filter.type = 'lowpass';
@@ -7892,6 +8337,7 @@
       }
       start() {
         this.init();
+        if (!this.ctx) return;
         if (this.ctx.state === 'suspended') this.ctx.resume();
         if (this.isPlaying) return;
         this.isPlaying = true;
@@ -13109,9 +13555,11 @@
       }
     ];
 
-    let isHeroTourRunning = false;
+    isHeroTourRunning = false;
     let currentTourStopIdx = 0;
     let tourStopTimer = 0;
+    let heroTourElapsedSec = 0;
+    const lastHeroTourLook = new THREE.Vector3();
 
     const btnStartHeroTour = document.getElementById('btn-start-hero-tour');
     const btnHeroTourText = document.getElementById('btn-hero-tour-text');
@@ -13127,9 +13575,11 @@
     const btnNextRoomLabel = document.getElementById('btn-next-room-label');
     const btnNextRoomIcon = document.getElementById('btn-next-room-icon');
 
-    function startHeroTour() {
+    startHeroTour = function startHeroTour() {
       if (isCinemaRecording && typeof stopCinemaRecording === 'function') stopCinemaRecording();
+      clearActiveArchvizPreset();
       isHeroTourRunning = true;
+      heroTourElapsedSec = 0;
       currentTourStopIdx = 0;
       tourStopTimer = 0;
       btnStartHeroTour.classList.add('running');
@@ -13143,14 +13593,26 @@
       if (isTopDownView) setTopDownView(false, false);
       ceilingsGroup.visible = true;
       setRoofsVisible(true);
+      if (typeof cinemaEntryDoorLeafParts !== 'undefined' && Array.isArray(cinemaEntryDoorLeafParts)) {
+        for (const part of cinemaEntryDoorLeafParts) part.visible = false;
+      }
+
+      if (typeof evaluateHumanWalk === 'function') {
+        const p0 = evaluateHumanWalk(0);
+        camera.up.set(0, 1, 0);
+        camera.position.copy(p0.position);
+        camera.lookAt(p0.lookAt);
+        lastHeroTourLook.copy(p0.lookAt);
+      }
 
       tourCard.classList.add('active');
       roomIndicator.classList.add('hidden');
       updateTourCard(0);
       updateUrlState();
-    }
+    };
+    window.startHeroTour = startHeroTour;
 
-    function stopHeroTour() {
+    stopHeroTour = function stopHeroTour() {
       isHeroTourRunning = false;
       btnStartHeroTour.classList.remove('running');
       btnStartHeroTour.setAttribute('aria-pressed', 'false');
@@ -13160,32 +13622,38 @@
       roomIndicator.classList.remove('hidden');
       ceilingsGroup.visible = true;
       setRoofsVisible(true);
+      if (!isCinemaRecording && typeof cinemaEntryDoorLeafParts !== 'undefined' && Array.isArray(cinemaEntryDoorLeafParts)) {
+        for (const part of cinemaEntryDoorLeafParts) part.visible = true;
+      }
       if (!isTopDownView) {
         camera.up.set(0, 1, 0);
-        camera.position.copy(player.pos);
+        player.pos.copy(camera.position);
+        if (typeof syncPlayerRotToLook === 'function' && lastHeroTourLook.lengthSq() > 0) {
+          syncPlayerRotToLook(lastHeroTourLook);
+        }
         camera.rotation.copy(player.rot);
       }
       updateUrlState();
-    }
+    };
+    window.stopHeroTour = stopHeroTour;
 
     function updateTourCard(idx) {
-      const stop = TOUR_STOPS[idx];
-      tourStepBadge.textContent = `Etapa ${stop.step} de ${TOUR_STOPS.length}`;
+      const chapters = (Array.isArray(TOUR_CHAPTERS) && TOUR_CHAPTERS.length > 0) ? TOUR_CHAPTERS : TOUR_STOPS;
+      const clampedIdx = Math.max(0, Math.min(chapters.length - 1, idx));
+      const stop = chapters[clampedIdx];
+      tourStepBadge.textContent = `Etapa ${clampedIdx + 1} de ${chapters.length}`;
       tourRoomTitle.textContent = stop.title;
       tourRoomMetric.textContent = stop.metric;
       tourRoomHighlight.textContent = stop.highlight;
-      tourProgressFill.style.width = `${((idx + 1) / TOUR_STOPS.length) * 100}%`;
+      tourProgressFill.style.width = `${((clampedIdx + 1) / chapters.length) * 100}%`;
 
-      if (stop.step === 10) {
-        camera.up.set(0, 0, 1);
-        ceilingsGroup.visible = false;
-        setRoofsVisible(false);
+      camera.up.set(0, 1, 0);
+      ceilingsGroup.visible = true;
+      setRoofsVisible(true);
+      if (clampedIdx >= chapters.length - 1) {
         if (btnNextRoomLabel) btnNextRoomLabel.textContent = 'Reiniciar';
         setSvgUseIcon(btnNextRoomIcon, 'ico-refresh');
       } else {
-        camera.up.set(0, 1, 0);
-        ceilingsGroup.visible = true;
-        setRoofsVisible(true);
         if (btnNextRoomLabel) btnNextRoomLabel.textContent = 'Próximo';
         setSvgUseIcon(btnNextRoomIcon, 'ico-arrow-right');
       }
@@ -13201,9 +13669,21 @@
         startHeroTour();
         return;
       }
-      currentTourStopIdx = (currentTourStopIdx + 1) % TOUR_STOPS.length;
+      const chapters = (Array.isArray(TOUR_CHAPTERS) && TOUR_CHAPTERS.length > 0) ? TOUR_CHAPTERS : TOUR_STOPS;
+      const nextIdx = (currentTourStopIdx + 1) % chapters.length;
+      currentTourStopIdx = nextIdx;
       tourStopTimer = 0;
+      if (chapters[nextIdx] && Number.isFinite(chapters[nextIdx].startSec)) {
+        heroTourElapsedSec = chapters[nextIdx].startSec;
+        if (typeof evaluateHumanWalk === 'function' && CINEMA_DURATION_SEC > 0) {
+          const pose = evaluateHumanWalk(heroTourElapsedSec / CINEMA_DURATION_SEC);
+          camera.position.copy(pose.position);
+          camera.lookAt(pose.lookAt);
+          lastHeroTourLook.copy(pose.lookAt);
+        }
+      }
       updateTourCard(currentTourStopIdx);
+      updateUrlState();
     });
 
     /* =========================================================================
@@ -13615,23 +14095,24 @@
     btnPresentation.addEventListener('click', () => setPresentationMode(!isPresentationMode));
     btnExitPresentation.addEventListener('click', () => setPresentationMode(false));
 
-    // Teleporte (pos em coordenadas da planta [x_planta, y, z]; convertido por wx() ao aplicar)
+    // Teleporte em perspectiva humana real (olhos a 1,62 m acima do piso local +0,38/+0,40 m)
     const roomCoordinates = {
-      fachada:    { pos: [6.50, 2.35, -7.80], rot: [-0.02, Math.PI] },
-      sala:       { pos: [5.85, 1.72, 6.75],  rot: [-0.06, -1.05] },
-      escritorio: { pos: [4.48, 1.62, 5.86],  rot: [-0.09, -0.96] },
-      lavabo:     { pos: [6.40, 1.62, 7.92],  rot: [-0.08, 1.66] },
-      cozinha:    { pos: [6.85, 1.82, 14.40], rot: [-0.06, 0.72] },
-      lavanderia: { pos: [11.02, 1.62, 8.56], rot: [-0.09, -1.33] },
-      piscina:    { pos: [11.35, 1.85, 21.10],rot: [-0.12, -0.82] },
-      suite1:     { pos: [4.95, 1.65, 17.42], rot: [-0.09, -0.92] },
-      suite2:     { pos: [5.85, 1.65, 13.55], rot: [-0.08, -1.08] },
-      master:     { pos: [6.65, 1.68, 20.48], rot: [-0.09, 2.52] }
+      fachada:    { pos: [6.50, 2.05, -7.80], rot: [-0.01, Math.PI] },
+      sala:       { pos: [5.55, 2.02, 6.85],  rot: [-0.09, -1.05] },
+      escritorio: { pos: [4.48, 2.02, 5.86],  rot: [-0.14, -0.96] },
+      lavabo:     { pos: [6.40, 2.00, 7.92],  rot: [-0.14, 1.66] },
+      cozinha:    { pos: [6.85, 2.02, 14.35], rot: [-0.08, 0.72] },
+      lavanderia: { pos: [11.02, 2.00, 8.56], rot: [-0.14, -1.33] },
+      piscina:    { pos: [11.15, 2.00, 21.10],rot: [-0.14, -0.82] },
+      suite1:     { pos: [4.95, 2.02, 17.48], rot: [-0.13, -0.92] },
+      suite2:     { pos: [5.78, 2.02, 13.52], rot: [-0.13, -1.08] },
+      master:     { pos: [6.65, 2.02, 20.52], rot: [-0.13, 2.52] }
     };
 
     function teleportToRoom(roomKey) {
       const target = roomCoordinates[roomKey];
       if (!target) return;
+      currentDockRoomKey = roomKey;
       clearActiveArchvizPreset();
       if (isHeroTourRunning) stopHeroTour();
       if (isTopDownView) setTopDownView(false, false);
@@ -13935,8 +14416,29 @@
       return Number.isFinite(value) ? `${value.toFixed(2).replace('.', ',')} ${unit}` : null;
     }
 
+    function mapArchRoomIdToDockKey(roomId, x, z) {
+      if (roomId === 'escritorio') return 'escritorio';
+      if (roomId === 'sala' || roomId === 'hall') return 'sala';
+      if (roomId === 'lavabo') return 'lavabo';
+      if (roomId === 'cozinha' || roomId === 'cozinha_2') return 'cozinha';
+      if (roomId === 'lavanderia' || roomId === 'circ_servico') return 'lavanderia';
+      if (roomId === 'suite_joao' || roomId === 'banho_1') return 'suite2';
+      if (roomId === 'suite_pedrinho' || roomId === 'banho_2') return 'suite1';
+      if (roomId === 'suite_master' || roomId === 'closet_master' || roomId === 'closet_master_2' || roomId === 'banho_master') return 'master';
+      if (z < 4.5) return 'fachada';
+      if (x >= 5.7 && z >= 14.5) return 'piscina';
+      return 'fachada';
+    }
+
+    let currentDockRoomKey = 'fachada';
+
     function updateCurrentRoom(x, z) {
       const room = findRoomAt(x, z);
+      const nextDockKey = mapArchRoomIdToDockKey(room ? room.id : null, x, z);
+      if (nextDockKey !== currentDockRoomKey) {
+        currentDockRoomKey = nextDockKey;
+        if (typeof syncRoomRendersDock === 'function') syncRoomRendersDock();
+      }
       if (room) {
         roomNameEl.textContent = ROOM_DISPLAY_NAMES[room.id] || room.nome;
         const detail = [
@@ -13967,130 +14469,240 @@
        ========================================================================= */
     const clock = new THREE.Clock();
 
-    
     /* =========================================================================
-       PRESETS FOTOGRÁFICOS OFICIAIS (SUART JUNIOR ARCHVIZ)
+       PRESETS FOTOGRÁFICOS OFICIAIS & ACERVO COMPLETO DE 21 RENDERS POR CÔMODO
        ========================================================================= */
     const ARCHVIZ_PRESETS = {
       foto1: {
         name: "Foto 1 • Fachada Dourada (Golden Hour)",
+        shortLabel: "Fachada • Golden Hour",
+        roomKey: "fachada",
+        roomLabel: "Fachada & Garagem",
         camPos: [6.5, 2.8, -9.5],
         lookAt: [6.5, 2.2, 4.8],
+        fov: 50,
+        aspect: 1122 / 1402,
         time: 17.6
       },
       foto2: {
         name: "Foto 2 • Fachada Noturna Cênica (Blue Hour)",
+        shortLabel: "Fachada • Noturna",
+        roomKey: "fachada",
+        roomLabel: "Fachada & Garagem",
         camPos: [6.5, 2.8, -9.5],
         lookAt: [6.5, 2.2, 4.8],
+        fov: 50,
+        aspect: 1122 / 1402,
         time: 20.6
       },
       foto3: {
         name: "Foto 3 • Garagem & Muro Moledo",
-        camPos: [10.2, 1.65, -2.5],
+        shortLabel: "Garagem & Pedra Moledo",
+        roomKey: "fachada",
+        roomLabel: "Fachada & Garagem",
+        camPos: [10.2, 1.98, -2.5],
         lookAt: [10.2, 1.9, 5.2],
+        fov: 52,
+        aspect: 1122 / 1402,
         time: 17.5
       },
       foto4: {
         name: "Foto 4 • Pórtico de Entrada & Detalhes",
-        camPos: [4.8, 1.6, -2.0],
+        shortLabel: "Pórtico & Porta Pivotante",
+        roomKey: "fachada",
+        roomLabel: "Fachada & Garagem",
+        camPos: [4.8, 1.98, -2.0],
         lookAt: [4.8, 2.05, 4.8],
+        fov: 52,
+        aspect: 1122 / 1402,
         time: 17.5
       },
       foto5: {
         name: "Foto 5 • Perspectiva 3/4 da Rua",
+        shortLabel: "Perspectiva 3/4 da Rua",
+        roomKey: "fachada",
+        roomLabel: "Fachada & Garagem",
         camPos: [12.8, 2.05, -5.5],
         lookAt: [6.5, 2.6, 4.8],
+        fov: 52,
+        aspect: 1122 / 1402,
         time: 17.5
       },
       foto6: {
         name: "Foto 6 • Home Office Executivo",
-        camPos: [3.55, 1.60, 5.92],
-        lookAt: [2.95, 1.48, 4.22],
+        shortLabel: "Home Office Executivo",
+        roomKey: "escritorio",
+        roomLabel: "Home Office",
+        camPos: [3.55, 1.98, 5.92],
+        lookAt: [2.95, 1.54, 4.22],
+        fov: 62,
+        aspect: 1024 / 686,
         time: 16.8
       },
       foto7: {
         name: "Foto 7 • Lavabo Social com Domus",
-        camPos: [6.55, 1.6, 8.15],
-        lookAt: [7.6, 1.6, 8.15],
+        shortLabel: "Lavabo • Moledo & Espelho",
+        roomKey: "lavabo",
+        roomLabel: "Lavabo Domus",
+        camPos: [6.45, 1.96, 8.02],
+        lookAt: [7.62, 1.56, 8.05],
+        fov: 66,
+        aspect: 1792 / 2400,
         time: 17.2
       },
       foto8: {
         name: "Foto 8 • Living Integrado (Pé-Direito 4,50 m)",
-        camPos: [5.65, 1.65, 8.60],
-        lookAt: [1.75, 1.72, 8.55],
+        shortLabel: "Sala de Estar (PD 4,50 m)",
+        roomKey: "sala",
+        roomLabel: "Sala Estar/Jantar",
+        camPos: [5.65, 1.98, 8.60],
+        lookAt: [1.75, 1.78, 8.55],
+        fov: 60,
+        aspect: 1264 / 848,
         time: 17.2
       },
       foto9: {
         name: "Foto 9 • Cozinha Gourmet & Jantar (Vista Norte)",
-        camPos: [9.8, 1.8, 14.3],
-        lookAt: [9.5, 1.7, 9.6],
+        shortLabel: "Cozinha • Ilha & Cristaleiras",
+        roomKey: "cozinha",
+        roomLabel: "Cozinha Gourmet",
+        camPos: [9.8, 1.98, 14.3],
+        lookAt: [9.5, 1.72, 9.6],
+        fov: 58,
+        aspect: 2528 / 1696,
         time: 17.5
       },
       foto10: {
         name: "Foto 10 • Cozinha Gourmet & Vão 6,40 m (Vista Sul)",
-        camPos: [9.5, 1.8, 10.2],
-        lookAt: [9.5, 1.7, 15.2],
+        shortLabel: "Cozinha • Vista Piscina",
+        roomKey: "cozinha",
+        roomLabel: "Cozinha Gourmet",
+        camPos: [9.5, 1.98, 10.2],
+        lookAt: [9.5, 1.72, 15.2],
+        fov: 58,
+        aspect: 2528 / 1696,
         time: 17.5
       },
       foto11: {
         name: "Foto 11 • Quintal, Deck & Piscina",
-        camPos: [9.2, 1.6, 15.8],
-        lookAt: [8.4, 1.3, 19.5],
+        shortLabel: "Deck & Piscina Hijau",
+        roomKey: "piscina",
+        roomLabel: "Deck & Piscina",
+        camPos: [9.2, 1.88, 15.8],
+        lookAt: [8.4, 1.35, 19.5],
+        fov: 60,
+        aspect: 1264 / 848,
         time: 17.6
       },
       foto12: {
         name: "Foto 12 • Suíte Master · Vista Piscina",
+        shortLabel: "Suíte Master • Vista Piscina",
+        roomKey: "master",
+        roomLabel: "Suíte Master & Banho",
         camPos: [6.55, 1.62, 21.85],
         lookAt: [9.35, 1.55, 21.75],
+        fov: 58,
+        aspect: 2528 / 1696,
         time: 17.4
       },
       foto13: {
         name: "Foto 13 • Suíte Master · Cabeceira",
+        shortLabel: "Suíte Master • Cabeceira",
+        roomKey: "master",
+        roomLabel: "Suíte Master & Banho",
         camPos: [7.95, 1.58, 20.45],
         lookAt: [7.95, 1.55, 23.25],
+        fov: 58,
+        aspect: 2528 / 1696,
         time: 17.5
       },
       foto14: {
         name: "Foto 14 • Banho Master",
+        shortLabel: "Banho da Suíte Master",
+        roomKey: "master",
+        roomLabel: "Suíte Master & Banho",
         camPos: [2.72, 1.62, 20.32],
         lookAt: [2.45, 1.48, 22.85],
+        fov: 66,
+        aspect: 1792 / 2400,
         time: 17.2
       },
       foto15: {
         name: "Foto 15 • Banho 1",
+        shortLabel: "Banho 1 (Suíte 1)",
+        roomKey: "suite2",
+        roomLabel: "Suíte 1 & Banho 1",
         camPos: [4.38, 1.58, 14.55],
         lookAt: [1.85, 1.48, 14.78],
+        fov: 64,
+        aspect: 2752 / 1536,
         time: 17.2
       },
       foto16: {
         name: "Foto 16 • Banho 2",
+        shortLabel: "Banho 2 (Suíte 2)",
+        roomKey: "suite1",
+        roomLabel: "Suíte 2 & Banho 2",
         camPos: [4.38, 1.58, 16.38],
         lookAt: [1.85, 1.48, 16.18],
+        fov: 64,
+        aspect: 2752 / 1536,
         time: 17.2
       },
       foto17: {
         name: "Foto 17 • Lavanderia",
+        shortLabel: "Lavanderia Completa",
+        roomKey: "lavanderia",
+        roomLabel: "Lavanderia",
         camPos: [10.85, 1.62, 8.38],
         lookAt: [8.15, 1.48, 8.05],
+        fov: 66,
+        aspect: 2752 / 1536,
         time: 16.8
       },
       foto18: {
         name: "Foto 18 • Suíte 1",
+        shortLabel: "Dormitório Suíte 1",
+        roomKey: "suite2",
+        roomLabel: "Suíte 1 & Banho 1",
         camPos: [5.65, 1.58, 12.60],
         lookAt: [2.35, 1.48, 12.25],
+        fov: 62,
+        aspect: 1024 / 687,
         time: 17.4
       },
       foto19: {
         name: "Foto 19 • Suíte 2",
+        shortLabel: "Dormitório Suíte 2",
+        roomKey: "suite1",
+        roomLabel: "Suíte 2 & Banho 2",
         camPos: [3.95, 1.58, 17.42],
         lookAt: [2.95, 1.48, 19.35],
+        fov: 68,
+        aspect: 1024 / 432,
         time: 17.4
       },
       foto20: {
         name: "Foto 20 • Piscina → Cozinha",
+        shortLabel: "Piscina → Cozinha Gourmet",
+        roomKey: "piscina",
+        roomLabel: "Deck & Piscina",
         camPos: [9.55, 1.58, 20.85],
         lookAt: [9.55, 1.75, 12.30],
+        fov: 58,
+        aspect: 1264 / 848,
         time: 17.6
+      },
+      foto21: {
+        name: "Foto 21 • Fachada Frontal (Elevação)",
+        shortLabel: "Fachada • Elevação Ortogonal",
+        roomKey: "fachada",
+        roomLabel: "Fachada & Garagem",
+        camPos: [6.5, 2.35, -11.8],
+        lookAt: [6.5, 2.15, 4.8],
+        fov: 42,
+        aspect: 1024 / 767,
+        time: 16.5
       }
     };
 
@@ -14101,11 +14713,11 @@
       foto4: '01 Fontes/Anexos/Arquitetura/Renders fachada do autor (15-11-2026)/render_fachada_2.webp',
       foto5: '01 Fontes/Anexos/Arquitetura/Renders fachada do autor (15-11-2026)/render_fachada_1.webp',
       foto6: '01 Fontes/Anexos/Arquitetura/Renders interiores do autor (23-11-2026)/render_escritorio.jpg',
-      foto7: '01 Fontes/Anexos/Arquitetura/Renders interiores do autor (23-11-2026)/render_lavabo.jpg',
-      foto8: '01 Fontes/Anexos/Arquitetura/Renders interiores do autor (23-11-2026)/render_sala_estar.jpg',
-      foto9: '01 Fontes/Anexos/Arquitetura/Renders interiores do autor (23-11-2026)/render_cozinha_gourmet_norte.jpg',
-      foto10: '01 Fontes/Anexos/Arquitetura/Renders interiores do autor (23-11-2026)/render_cozinha_gourmet_sul.jpg',
-      foto11: '01 Fontes/Anexos/Arquitetura/Renders interiores do autor (23-11-2026)/render_piscina_quintal.jpg',
+      foto7: 'Casa/lavabo.jfif',
+      foto8: 'Casa/sala.jpeg',
+      foto9: 'Casa/cozinha.jfif',
+      foto10: 'Casa/cozinha1.jfif',
+      foto11: 'Casa/piscina.jpeg',
       foto12: 'Casa/Suite Master.jfif',
       foto13: 'Casa/Suite Master1.jfif',
       foto14: 'Casa/WC SUITE MASTER.jfif',
@@ -14114,7 +14726,8 @@
       foto17: 'Casa/lavanderia1.jfif',
       foto18: 'Casa/SUITE 1.jpg',
       foto19: 'Casa/suite 2.jpg',
-      foto20: 'Casa/piscina cozinha.jpeg'
+      foto20: 'Casa/piscina cozinha.jpeg',
+      foto21: '01 Fontes/Anexos/Arquitetura/Renders interiores do autor (23-11-2026)/render_fachada_elevacao.jpg'
     };
 
     window.ARCHVIZ_PRESETS = ARCHVIZ_PRESETS;
@@ -14124,6 +14737,238 @@
     let activeArchvizPresetKey = null;
     let archvizTransitionTimer = 0;
     let activePhotoTrigger = null;
+
+    // Estado do Menu Direito por Cômodo e do Enquadramento Sincronizado no 3D
+    const ROOM_RENDER_GROUPS_ORDER = [
+      { roomKey: 'fachada',    label: 'Fachada & Garagem' },
+      { roomKey: 'escritorio', label: 'Home Office' },
+      { roomKey: 'sala',       label: 'Sala Estar/Jantar' },
+      { roomKey: 'lavabo',     label: 'Lavabo Domus' },
+      { roomKey: 'cozinha',    label: 'Cozinha Gourmet' },
+      { roomKey: 'lavanderia', label: 'Lavanderia' },
+      { roomKey: 'piscina',    label: 'Deck & Piscina' },
+      { roomKey: 'suite2',     label: 'Suíte 1 & Banho 1' },
+      { roomKey: 'suite1',     label: 'Suíte 2 & Banho 2' },
+      { roomKey: 'master',     label: 'Suíte Master & Banho' }
+    ];
+
+    const roomRendersDock = document.getElementById('room-renders-dock');
+    const roomRendersBody = document.getElementById('room-renders-body');
+    const roomRendersCurrentLabel = document.getElementById('room-renders-current-label');
+    const btnDockToggle = document.getElementById('btn-dock-toggle');
+    const btnDockFilterAll = document.getElementById('btn-dock-filter-all');
+    const btnDockFilterRoom = document.getElementById('btn-dock-filter-room');
+
+    const renderMatchStage = document.getElementById('render-match-stage');
+    const renderMatchCaption = document.getElementById('render-match-caption');
+    const renderMatchImg = document.getElementById('render-match-img');
+    const renderMatchDivider = document.getElementById('render-match-divider');
+    const renderMatchTagLeft = document.getElementById('render-match-tag-left');
+    const renderMatchTagRight = document.getElementById('render-match-tag-right');
+    const renderMatchSplitWrap = document.getElementById('render-match-split-wrap');
+    const renderMatchOpacityWrap = document.getElementById('render-match-opacity-wrap');
+    const renderMatchSplitSlider = document.getElementById('render-match-split-slider');
+    const renderMatchOpacitySlider = document.getElementById('render-match-opacity-slider');
+    const btnCloseRenderMatch = document.getElementById('btn-close-render-match');
+    const btnMatchFullscreen = document.getElementById('btn-match-fullscreen');
+
+    let dockFilterMode = 'all'; // 'all' (cômodo atual no topo + demais) | 'room' (somente cômodo atual)
+    const renderMatchState = {
+      open: false,
+      presetKey: null,
+      mode: 'split', // 'split' | 'blend' | 'card' | '3d'
+      splitPct: 50,
+      opacityPct: 58
+    };
+
+    function applyRenderMatchVisuals() {
+      if (!renderMatchStage || !renderMatchImg) return;
+      renderMatchStage.setAttribute('data-mode', renderMatchState.mode);
+      const split = Math.max(0, Math.min(100, Number(renderMatchState.splitPct) || 50));
+      const opac = Math.max(10, Math.min(100, Number(renderMatchState.opacityPct) || 58));
+
+      if (renderMatchStage.style && typeof renderMatchStage.style.setProperty === 'function') {
+        renderMatchStage.style.setProperty('--split-pct', `${split}%`);
+      }
+
+      if (renderMatchState.mode === 'split') {
+        renderMatchImg.style.clipPath = `inset(0 ${100 - split}% 0 0)`;
+        renderMatchImg.style.opacity = '1';
+        if (renderMatchDivider) renderMatchDivider.hidden = false;
+        if (renderMatchTagLeft) renderMatchTagLeft.hidden = false;
+        if (renderMatchTagRight) renderMatchTagRight.hidden = false;
+        if (renderMatchSplitWrap) renderMatchSplitWrap.hidden = false;
+        if (renderMatchOpacityWrap) renderMatchOpacityWrap.hidden = true;
+      } else if (renderMatchState.mode === 'blend') {
+        renderMatchImg.style.clipPath = 'none';
+        renderMatchImg.style.opacity = String(opac / 100);
+        if (renderMatchDivider) renderMatchDivider.hidden = true;
+        if (renderMatchTagLeft) renderMatchTagLeft.hidden = false;
+        if (renderMatchTagRight) renderMatchTagRight.hidden = false;
+        if (renderMatchSplitWrap) renderMatchSplitWrap.hidden = true;
+        if (renderMatchOpacityWrap) renderMatchOpacityWrap.hidden = false;
+      } else if (renderMatchState.mode === 'card') {
+        renderMatchImg.style.clipPath = 'none';
+        renderMatchImg.style.opacity = '1';
+        if (renderMatchDivider) renderMatchDivider.hidden = true;
+        if (renderMatchTagLeft) renderMatchTagLeft.hidden = false;
+        if (renderMatchTagRight) renderMatchTagRight.hidden = true;
+        if (renderMatchSplitWrap) renderMatchSplitWrap.hidden = true;
+        if (renderMatchOpacityWrap) renderMatchOpacityWrap.hidden = true;
+      } else {
+        // mode === '3d'
+        renderMatchImg.style.clipPath = 'none';
+        renderMatchImg.style.opacity = '1';
+        if (renderMatchDivider) renderMatchDivider.hidden = true;
+      }
+
+      document.querySelectorAll('.btn-match-mode[data-match-mode]').forEach(btn => {
+        const active = btn.getAttribute('data-match-mode') === renderMatchState.mode;
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-pressed', String(active));
+      });
+    }
+
+    function setRenderMatchMode(mode) {
+      if (!['split', 'blend', 'card', '3d'].includes(mode)) return;
+      renderMatchState.mode = mode;
+      applyRenderMatchVisuals();
+    }
+
+    function openRenderMatchStage(key) {
+      const preset = ARCHVIZ_PRESETS[key];
+      const relPath = ARCHVIZ_RENDER_PATHS[key];
+      if (!preset || !relPath || !renderMatchStage || !renderMatchImg) return;
+      const encoded = typeof encodeURI === 'function' ? encodeURI(relPath) : relPath;
+      renderMatchState.open = true;
+      renderMatchState.presetKey = key;
+      renderMatchImg.src = encoded;
+      renderMatchImg.alt = `${preset.name} — foto renderizada enquadrada com o 3D`;
+      if (renderMatchCaption) renderMatchCaption.textContent = preset.shortLabel || preset.name;
+      if (renderMatchStage.style && typeof renderMatchStage.style.setProperty === 'function' && Number.isFinite(preset.aspect)) {
+        renderMatchStage.style.setProperty('--render-aspect', preset.aspect.toFixed(4));
+      }
+      renderMatchStage.hidden = false;
+      renderMatchStage.setAttribute('aria-hidden', 'false');
+      applyRenderMatchVisuals();
+    }
+
+    function closeRenderMatchStage() {
+      renderMatchState.open = false;
+      if (renderMatchStage) {
+        renderMatchStage.hidden = true;
+        renderMatchStage.setAttribute('aria-hidden', 'true');
+      }
+    }
+
+    function getRenderMatchState() {
+      return Object.assign({}, renderMatchState);
+    }
+
+    window.setRenderMatchMode = setRenderMatchMode;
+    window.closeRenderMatchStage = closeRenderMatchStage;
+    window.getRenderMatchState = getRenderMatchState;
+
+    function syncRoomRendersDock() {
+      if (!roomRendersBody) return;
+      const currentMeta = ROOM_RENDER_GROUPS_ORDER.find(g => g.roomKey === currentDockRoomKey) || ROOM_RENDER_GROUPS_ORDER[0];
+      if (roomRendersCurrentLabel) {
+        roomRendersCurrentLabel.textContent = `Agora: ${currentMeta.label}`;
+      }
+
+      // Ordena colocando o cômodo atual sempre no topo do menu lateral direito
+      const orderedGroups = [
+        currentMeta,
+        ...ROOM_RENDER_GROUPS_ORDER.filter(g => g.roomKey !== currentMeta.roomKey)
+      ];
+      const visibleGroups = dockFilterMode === 'room' ? [currentMeta] : orderedGroups;
+
+      const htmlParts = [];
+      for (const grp of visibleGroups) {
+        const entries = Object.entries(ARCHVIZ_PRESETS).filter(([, p]) => p.roomKey === grp.roomKey);
+        if (entries.length === 0) continue;
+        const isCurrent = grp.roomKey === currentMeta.roomKey;
+        htmlParts.push(`<div class="room-render-group${isCurrent ? ' is-current-room' : ''}" data-room-group="${grp.roomKey}">`);
+        htmlParts.push(`<div class="room-render-group-header"><span>${isCurrent ? 'Cômodo Atual • ' : ''}${grp.label}</span><span>${entries.length}</span></div>`);
+        for (const [key, preset] of entries) {
+          const relPath = ARCHVIZ_RENDER_PATHS[key] || '';
+          const encoded = typeof encodeURI === 'function' ? encodeURI(relPath) : relPath;
+          const isActive = activeArchvizPresetKey === key;
+          htmlParts.push(
+            `<button class="btn-room-render-card${isActive ? ' active' : ''}" type="button" data-render-preset="${key}" aria-pressed="${isActive}">` +
+            `<img class="room-render-thumb" src="${encoded}" alt="" loading="lazy">` +
+            `<span class="room-render-meta">` +
+            `<span class="room-render-name">${preset.shortLabel || preset.name}</span>` +
+            `<span class="room-render-hint">Enquadrar foto no local 3D</span>` +
+            `</span>` +
+            `</button>`
+          );
+        }
+        htmlParts.push(`</div>`);
+      }
+      roomRendersBody.innerHTML = htmlParts.join('');
+    }
+
+    if (roomRendersBody && typeof roomRendersBody.addEventListener === 'function') {
+      roomRendersBody.addEventListener('click', ev => {
+        const t = ev.target && typeof ev.target.closest === 'function' ? ev.target.closest('[data-render-preset]') : null;
+        if (!t) return;
+        const key = t.getAttribute('data-render-preset');
+        if (key) applyArchvizPreset(key, true);
+      });
+    }
+
+    if (btnDockToggle) {
+      btnDockToggle.addEventListener('click', () => {
+        const collapsed = roomRendersDock.classList.toggle('collapsed');
+        btnDockToggle.setAttribute('aria-expanded', String(!collapsed));
+        btnDockToggle.textContent = collapsed ? 'Renders (21)' : 'Ocultar';
+      });
+    }
+
+    for (const [btn, mode] of [[btnDockFilterAll, 'all'], [btnDockFilterRoom, 'room']]) {
+      if (!btn) continue;
+      btn.addEventListener('click', () => {
+        dockFilterMode = mode;
+        if (btnDockFilterAll) {
+          btnDockFilterAll.classList.toggle('active', mode === 'all');
+          btnDockFilterAll.setAttribute('aria-pressed', String(mode === 'all'));
+        }
+        if (btnDockFilterRoom) {
+          btnDockFilterRoom.classList.toggle('active', mode === 'room');
+          btnDockFilterRoom.setAttribute('aria-pressed', String(mode === 'room'));
+        }
+        syncRoomRendersDock();
+      });
+    }
+
+    document.querySelectorAll('.btn-match-mode[data-match-mode]').forEach(btn => {
+      btn.addEventListener('click', () => setRenderMatchMode(btn.getAttribute('data-match-mode')));
+    });
+
+    if (renderMatchSplitSlider) {
+      renderMatchSplitSlider.addEventListener('input', ev => {
+        renderMatchState.splitPct = Number(ev.target.value);
+        applyRenderMatchVisuals();
+      });
+    }
+
+    if (renderMatchOpacitySlider) {
+      renderMatchOpacitySlider.addEventListener('input', ev => {
+        renderMatchState.opacityPct = Number(ev.target.value);
+        applyRenderMatchVisuals();
+      });
+    }
+
+    if (btnCloseRenderMatch) {
+      btnCloseRenderMatch.addEventListener('click', () => closeRenderMatchStage());
+    }
+
+    if (btnMatchFullscreen) {
+      btnMatchFullscreen.addEventListener('click', () => {
+        if (renderMatchState.presetKey) openOriginalRender(renderMatchState.presetKey, btnMatchFullscreen);
+      });
+    }
 
     const btnOpenRender = document.getElementById('btn-open-render');
 
@@ -14139,9 +14984,15 @@
     function clearActiveArchvizPreset() {
       activeArchvizPreset = null;
       activeArchvizPresetKey = null;
+      closeRenderMatchStage();
+      if (!isCinemaRecording && camera && camera.fov !== 65) {
+        camera.fov = 65;
+        camera.updateProjectionMatrix();
+      }
       document.querySelectorAll('.btn-archviz-preset.active').forEach(b => b.classList.remove('active'));
       document.querySelectorAll('.btn-archviz-preset[data-preset]').forEach(b => b.setAttribute('aria-pressed', 'false'));
       syncRenderButton();
+      syncRoomRendersDock();
     }
 
     const photoViewer = document.getElementById('photo-viewer');
@@ -14214,12 +15065,24 @@
       timeSlider.value = preset.time;
       updateDayNightCycle(preset.time);
 
+      if (!isCinemaRecording && Number.isFinite(preset.fov)) {
+        camera.fov = preset.fov;
+        camera.updateProjectionMatrix();
+      }
+      if (preset.roomKey) {
+        currentDockRoomKey = preset.roomKey;
+      }
+
       activeArchvizPreset = preset;
       activeArchvizPresetKey = key;
       archvizTransitionTimer = 0;
       syncRenderButton();
+      if (!isCinemaRecording) {
+        openRenderMatchStage(key);
+      }
+      syncRoomRendersDock();
 
-      if (announce) showToast(`${preset.name} — use “Render oficial” para abrir a foto`);
+      if (announce) showToast(`${preset.name} — enquadrada no 3D (ou use “Render oficial”)`);
       updateUrlState();
     }
 
@@ -14241,9 +15104,9 @@
     });
 
     /* =========================================================================
-       CINEMA VIDEO STUDIO 60FPS (LENTE AMPLA EXPANDIDA 68° + MODO AUTOMÁTICO E MANUAL)
+       MOTOR DE PASSEIO HUMANIZADO CONTÍNUO & CINEMA VIDEO STUDIO 60FPS
+       (Altura ocular 1,62 m acima do piso • Zero paredes/saltos • Giros 360° Sala e Cozinha)
        ========================================================================= */
-    CINEMA_DURATION_SEC = 142.0;
     CINEMA_FOV = 68;
     const CINEMA_MIME_CANDIDATES = [
       'video/mp4;codecs=avc1',
@@ -14251,163 +15114,851 @@
       'video/webm'
     ];
 
-    CINEMA_WAYPOINTS = [
-      // 1. Entrada Social ampla (porta_entrada x=5.48, z=4.474, w=1.20)
-      { id: 'entrada_externa',          label: 'Entrada Social',                 camPos: [5.48, 1.66, 2.20],  lookAt: [5.48, 1.68, 6.20] },
-      { id: 'entrada_soleira',          label: 'Pórtico & Porta de Entrada',     camPos: [5.48, 1.64, 4.47],  lookAt: [5.20, 1.62, 6.80] },
-      { id: 'hall_chegada',             label: 'Hall de Entrada',                camPos: [5.48, 1.64, 5.65],  lookAt: [2.80, 1.44, 4.80] },
-
-      // 2. Escritório — vista ampla a partir da porta (porta_escritorio x=4.725, z=5.680)
-      { id: 'escritorio_porta',         label: 'Escritório • Vista da Porta',    camPos: [4.56, 1.62, 5.74],  lookAt: [2.45, 1.38, 4.45] },
-      { id: 'escritorio_amplo',         label: 'Escritório Completo (Bancada L)',camPos: [4.25, 1.62, 5.84],  lookAt: [2.35, 1.38, 4.42] },
-      { id: 'escritorio_recuo',         label: 'Escritório • Visão Geral',       camPos: [4.58, 1.62, 5.72],  lookAt: [2.55, 1.42, 4.55] },
-      { id: 'hall_pos_escritorio',      label: 'Hall → Sala de Estar',           camPos: [5.40, 1.64, 5.68],  lookAt: [3.20, 1.56, 8.80] },
-
-      // 3. Sala de Estar — vista diagonal expandida do ambiente inteiro (PD 4,50 m)
-      { id: 'sala_canto_amplo',         label: 'Sala de Estar Completa',         camPos: [5.80, 1.68, 6.65],  lookAt: [2.80, 1.54, 9.10] },
-      { id: 'sala_estar_panoramica',    label: 'Sala • TV, Poltronas & Sofá',    camPos: [5.75, 1.68, 7.90],  lookAt: [2.75, 1.52, 8.95] },
-
-      // 4. Lavabo — vista expandida a partir da porta (porta_lavabo x=6.274, z=7.900)
-      { id: 'lavabo_pre',               label: 'Acesso ao Lavabo',               camPos: [5.85, 1.62, 7.90],  lookAt: [7.55, 1.46, 8.05] },
-      { id: 'lavabo_porta_ampla',       label: 'Lavabo Completo • Moledo 3D',    camPos: [6.40, 1.60, 7.90],  lookAt: [7.58, 1.45, 8.05] },
-      { id: 'lavabo_pan_completo',      label: 'Lavabo • Bancada, Espelho & Bacia',camPos: [6.44, 1.60, 7.96],lookAt: [7.55, 1.42, 8.20] },
-      { id: 'lavabo_saida',             label: 'Retorno à Sala',                 camPos: [5.78, 1.64, 7.90],  lookAt: [7.40, 1.50, 8.15] },
-
-      // 5. Cozinha -> Lavanderia — olhar para dentro a partir da porta exibindo todos os móveis!
-      { id: 'sala_vao03',               label: 'Living → Cozinha Gourmet',       camPos: [5.72, 1.70, 9.95],  lookAt: [9.60, 1.58, 11.80] },
-      { id: 'cozinha_entrada_ampla',    label: 'Cozinha Gourmet • Visão Geral',  camPos: [6.95, 1.72, 10.12], lookAt: [10.40, 1.54, 12.40] },
-      { id: 'cozinha_norte_buffet',     label: 'Cristaleiras, Buffet & Adega',   camPos: [10.85, 1.68, 10.15], lookAt: [8.85, 1.50, 9.38] },
-      { id: 'cozinha_pre_servico',      label: 'Acesso à Lavanderia',            camPos: [12.05, 1.62, 10.02], lookAt: [11.60, 1.56, 8.43] },
-      { id: 'circ_servico_entrada',     label: 'Chegada à Porta da Lavanderia',  camPos: [11.95, 1.62, 8.43], lookAt: [8.45, 1.42, 7.95] },
-      { id: 'lavanderia_porta',         label: 'Lavanderia • Vista da Porta',    camPos: [11.02, 1.62, 8.50], lookAt: [8.35, 1.38, 7.92] },
-      { id: 'lavanderia_completa',      label: 'Lavanderia Completa • Todos Móveis',camPos: [10.68, 1.62, 8.56], lookAt: [8.42, 1.40, 7.82] },
-      { id: 'lavanderia_recuo_porta',   label: 'Lavanderia • Bancada & Torre',   camPos: [11.06, 1.62, 8.48], lookAt: [8.50, 1.42, 7.95] },
-      { id: 'circ_servico_saida',       label: 'Retorno à Cozinha Gourmet',      camPos: [12.05, 1.62, 8.43], lookAt: [11.75, 1.60, 10.80] },
-      { id: 'cozinha_retorno',          label: 'Cozinha • Início Tour 360°',     camPos: [11.72, 1.72, 10.28], lookAt: [8.90, 1.52, 12.30] },
-
-      // 6. Tour 360° amplo por toda a Cozinha -> Corredor (vao_02 x=6.274, z=14.50)
-      { id: 'cozinha_360_leste',        label: 'Cozinha 360° • Ilha, Jantar & Pia',camPos: [11.62, 1.72, 12.30], lookAt: [8.35, 1.50, 12.25] },
-      { id: 'cozinha_360_sudeste',      label: 'Cozinha 360° • Churrasqueira & Ilha',camPos: [11.52, 1.72, 14.15], lookAt: [9.40, 1.54, 11.10] },
-      { id: 'cozinha_360_sul',          label: 'Cozinha 360° • Panorama Norte',  camPos: [9.55, 1.72, 14.35], lookAt: [9.25, 1.55, 10.10] },
-      { id: 'cozinha_360_sudoeste',     label: 'Cozinha 360° • Panorama Completo',camPos: [7.05, 1.72, 14.42], lookAt: [10.35, 1.54, 11.85] },
-      { id: 'cozinha_vao02',            label: 'Cozinha → Corredor Íntimo',      camPos: [6.60, 1.64, 14.50], lookAt: [5.55, 1.58, 14.50] },
-
-      // 7. Corredor -> Suíte 1 & Banho 1 (vistas amplas a partir das portas!)
-      { id: 'corredor_pre_s1',          label: 'Acesso à Suíte 1',               camPos: [5.75, 1.62, 14.48], lookAt: [3.40, 1.45, 12.30] },
-      { id: 'suite1_porta_ampla',       label: 'Suíte 1 Completa',               camPos: [5.72, 1.62, 13.52], lookAt: [2.65, 1.38, 11.85] },
-      { id: 'suite1_panoramica',        label: 'Suíte 1 • Cama, Nicho LED & Armário',camPos: [5.05, 1.62, 13.42], lookAt: [2.75, 1.38, 11.85] },
-      { id: 'suite1_pre_banho1',        label: 'Acesso ao Banheiro Suíte 1',     camPos: [4.02, 1.58, 13.48], lookAt: [2.45, 1.38, 14.90] },
-      { id: 'banho1_porta_ampla',       label: 'Banheiro Suíte 1 Completo',      camPos: [4.08, 1.58, 14.24], lookAt: [2.35, 1.36, 14.95] },
-      { id: 'banho1_panoramico',        label: 'Banho 1 • Box, Docol & Bancada', camPos: [4.16, 1.58, 14.34], lookAt: [2.65, 1.36, 15.05] },
-      { id: 'banho1_saida',             label: 'Retorno à Suíte 1',              camPos: [4.02, 1.58, 13.48], lookAt: [2.65, 1.40, 14.85] },
-      { id: 'suite1_saida',             label: 'Saída da Suíte 1',               camPos: [5.75, 1.60, 13.50], lookAt: [5.55, 1.54, 15.65] },
-
-      // 8. Corredor & Roupeiro -> Suíte 2 & Banho 2 (vistas amplas a partir das portas!)
-      { id: 'corredor_roupeiro_1',      label: 'Corredor • Roupeiro Piso-Teto',  camPos: [5.96, 1.62, 14.65], lookAt: [5.25, 1.48, 15.95] },
-      { id: 'corredor_roupeiro_2',      label: 'Roupeiro Embutido 6 Portas',     camPos: [5.96, 1.60, 16.35], lookAt: [5.25, 1.46, 15.40] },
-      { id: 'corredor_pre_s2',          label: 'Acesso à Suíte 2',               camPos: [5.75, 1.60, 17.55], lookAt: [2.75, 1.40, 18.95] },
-      { id: 'suite2_porta_ampla',       label: 'Suíte 2 Completa',               camPos: [4.86, 1.60, 17.52], lookAt: [2.75, 1.38, 19.05] },
-      { id: 'suite2_panoramica',        label: 'Suíte 2 • Cama, Bancada & Armário',camPos: [4.45, 1.60, 17.52], lookAt: [2.85, 1.38, 19.15] },
-      { id: 'suite2_pre_banho2',        label: 'Acesso ao Banheiro Suíte 2',     camPos: [3.90, 1.58, 17.42], lookAt: [2.45, 1.38, 15.95] },
-      { id: 'banho2_porta_ampla',       label: 'Banheiro Suíte 2 Completo',      camPos: [3.98, 1.58, 16.66], lookAt: [2.35, 1.36, 15.95] },
-      { id: 'banho2_panoramico',        label: 'Banho 2 • Box, Docol & Bancada', camPos: [4.10, 1.58, 16.56], lookAt: [2.65, 1.36, 15.85] },
-      { id: 'banho2_saida',             label: 'Retorno à Suíte 2',              camPos: [3.90, 1.58, 17.42], lookAt: [2.60, 1.40, 16.00] },
-      { id: 'suite2_saida',             label: 'Saída da Suíte 2',               camPos: [4.75, 1.58, 17.55], lookAt: [5.75, 1.58, 17.55] },
-      { id: 'corredor_pos_s2',          label: 'Retorno ao Corredor',            camPos: [5.75, 1.60, 17.55], lookAt: [5.75, 1.58, 19.30] },
-
-      // 9. Suíte Master: Banheiro Master -> Closet -> Cama -> Saída Piscina (vistas amplas!)
-      { id: 'corredor_pre_master',      label: 'Acesso à Suíte Master',          camPos: [5.75, 1.60, 18.75], lookAt: [5.72, 1.56, 20.60] },
-      { id: 'closet_hall_master',       label: 'Entrada da Ala Master',          camPos: [5.72, 1.60, 19.70], lookAt: [4.80, 1.52, 20.67] },
-      { id: 'closet_entrada_sul',       label: 'Passagem ao Banheiro Master',    camPos: [5.66, 1.60, 20.52], lookAt: [2.45, 1.42, 21.65] },
-      { id: 'closet_pre_banho_m',       label: 'Porta do Banheiro Master',       camPos: [4.35, 1.60, 20.67], lookAt: [2.15, 1.38, 22.10] },
-      { id: 'banho_master_porta',       label: 'Banheiro Master Completo',       camPos: [3.32, 1.60, 20.62], lookAt: [2.05, 1.36, 22.25] },
-      { id: 'banho_master_amplo',       label: 'Banho Master • Bancada Dupla & Box',camPos: [3.26, 1.58, 20.48], lookAt: [2.15, 1.36, 22.45] },
-      { id: 'banho_master_recuo',       label: 'Banheiro Master → Closet',       camPos: [3.38, 1.60, 20.67], lookAt: [2.15, 1.40, 22.15] },
-      { id: 'closet_boutique_porta',    label: 'Closet Boutique Completo em U',  camPos: [4.85, 1.60, 20.42], lookAt: [4.85, 1.42, 22.85] },
-      { id: 'closet_boutique_amplo',    label: 'Closet • Vitrines Fumê & LED',   camPos: [5.18, 1.60, 20.52], lookAt: [4.55, 1.42, 22.75] },
-      { id: 'closet_vao01',             label: 'Closet → Área da Cama',          camPos: [5.75, 1.62, 20.62], lookAt: [8.05, 1.40, 22.45] },
-      { id: 'suite_master_porta_ampla', label: 'Suíte Master Completa',          camPos: [6.68, 1.62, 20.52], lookAt: [8.15, 1.38, 22.65] },
-      { id: 'suite_master_panoramica',  label: 'Suíte Master • Cama, TV & Quadro',camPos: [8.85, 1.62, 20.85], lookAt: [7.50, 1.42, 22.35] },
-      { id: 'suite_master_saida',       label: 'Saída para Piscina & Jardim',    camPos: [9.05, 1.64, 21.76], lookAt: [9.20, 1.35, 18.40] },
-
-      // 10. Piscina -> Visão Aérea da Casa -> Fachada Frontal (~5 m altura)
-      { id: 'piscina_deck_amplo',       label: 'Deck & Piscina Completa',        camPos: [11.15, 1.85, 21.30], lookAt: [8.15, 1.15, 18.20] },
-      { id: 'piscina_fachada_gourmet',  label: 'Piscina, Espreguiçadeiras & Gourmet',camPos: [11.35, 2.25, 18.20], lookAt: [8.20, 1.35, 16.80] },
-      { id: 'aereo_subida',             label: 'Elevação Sobre o Jardim',        camPos: [10.60, 7.20, 22.60], lookAt: [6.80, 1.80, 15.20] },
-      { id: 'aereo_transicao_sul',      label: 'Ascensão Panorâmica',            camPos: [8.60, 11.40, 19.20], lookAt: [6.60, 1.65, 13.20] },
-      { id: 'aereo_topo_casa',          label: 'Vista Aérea da Residência',      camPos: [6.50, 14.20, 15.00], lookAt: [6.50, 1.50, 11.00] },
-      { id: 'aereo_sobrevoo_centro',    label: 'Vista Aérea • Cobertura Completa',camPos: [6.50, 11.80, 8.60], lookAt: [6.50, 1.80, 8.80] },
-      { id: 'aereo_frente_alto',        label: 'Sobrevoo em Direção à Frente',   camPos: [6.50, 8.80, 2.20],  lookAt: [6.50, 2.10, 7.40] },
-      { id: 'aereo_aprox_fachada',      label: 'Enquadramento da Fachada',       camPos: [6.50, 6.60, -3.80], lookAt: [6.50, 2.10, 5.20] },
-      { id: 'fachada_frontal_5m',       label: 'Fachada Frontal (~5 m altura)',  camPos: [6.50, 5.20, -9.80], lookAt: [6.50, 2.05, 5.00] }
+    TOUR_CHAPTERS = [
+      {
+        chapterIdx: 0,
+        roomKey: 'fachada',
+        title: '1. Entrada Social & Hall',
+        metric: 'Recuo 4,40 m • Porta pivotante 1,20 × 3,00 m • PD 3,00 m',
+        highlight: 'Chegada caminhando pela calçada até atravessar a porta pivotante ripada, com Pedra Moledo 3D esculpida e pórtico iluminado.'
+      },
+      {
+        chapterIdx: 1,
+        roomKey: 'escritorio',
+        title: '2. Home Office Executivo',
+        metric: '6,00 m² (3,00 × 2,00 m) • PD 3,00 m',
+        highlight: 'Entrada pela porta do hall contemplando painel e armários em Freijó com nichos LED na parede frontal, bancada em L e janela voltada ao jardim.'
+      },
+      {
+        chapterIdx: 2,
+        roomKey: 'sala',
+        title: '3. Living Integrado • Giro 360°',
+        metric: '20,48 m² (4,55 × 4,50 m) • Pé-Direito Duplo 4,50 m',
+        highlight: 'Parada no eixo social com giro panorâmico humano de 360° exibindo parede em Travertino Romano, TV 75", poltronas concha, cortinas piso-teto e sofá em linho.'
+      },
+      {
+        chapterIdx: 3,
+        roomKey: 'lavabo',
+        title: '4. Lavabo Social com Domus',
+        metric: '2,24 m² (1,40 × 1,60 m) • PD 3,00 m • Luz Zenital',
+        highlight: 'Visita pela porta do lavabo revelando parede em Pedra Moledo 3D iluminada, espelho meia-lua retroiluminado, bancada esculpida e bacia suspensa preta.'
+      },
+      {
+        chapterIdx: 4,
+        roomKey: 'lavanderia',
+        title: '5. Lavanderia Planejada',
+        metric: '5,28 m² (3,30 × 1,60 m) • PD 3,00 m',
+        highlight: 'Passagem pela circulação de serviço até a porta da lavanderia, enquadrando bancada Calacatta, armários fendi, varão com LED, cestos e torre lava/seca.'
+      },
+      {
+        chapterIdx: 5,
+        roomKey: 'cozinha',
+        title: '6. Cozinha Gourmet • Giro 360°',
+        metric: '33,61 m² + 2,90 m² (6,40 × 5,25 m) • PD 4,50 m',
+        highlight: 'Retorno ao coração gourmet com giro humano completo de 360° exibindo ilha em cascata com 3 banquetas, mesa de 8 lugares, cristaleiras, churrasqueira e vão de 6,40 m.'
+      },
+      {
+        chapterIdx: 6,
+        roomKey: 'suite2',
+        title: '7. Suíte 1 & Banho 1 (João Henrique — nome proposto)',
+        metric: '13,42 m² + Banho 1 3,92 m² • PD 3,00 m',
+        highlight: 'Caminhada pelo corredor íntimo até a Suíte 1 e Banho 1, com guarda-roupa em MDF branco, cabeceira iluminada, box piso-teto e ducha Docol 90012048006.'
+      },
+      {
+        chapterIdx: 7,
+        roomKey: 'corredor',
+        title: '8. Corredor Íntimo & Roupeiro Embutido',
+        metric: 'Circulação 4,55 m² • Roupeiro 6 portas piso-teto',
+        highlight: 'Transição natural pelo corredor em piso amadeirado quente contemplando o roupeiro embutido de 6 portas em MDF branco.'
+      },
+      {
+        chapterIdx: 8,
+        roomKey: 'suite1',
+        title: '9. Suíte 2 & Banho 2 (Pedrinho — nome proposto)',
+        metric: '10,33 m² + Banho 2 3,92 m² • PD 3,00 m',
+        highlight: 'Entrada na Suíte 2 e Banho 2 com bancada ripada de estudos, cabeceira em Calacatta com arandela dourada e banho esculpido.'
+      },
+      {
+        chapterIdx: 9,
+        roomKey: 'master',
+        title: '10. Banho Master & Closet Boutique em U',
+        metric: 'Banho Master 5,92 m² • Closet 8,16 m² + 0,81 m²',
+        highlight: 'Ingresso na ala master começando pelo Banho Master esculpido e atravessando o Closet em U com vitrines em vidro fumê iluminadas.'
+      },
+      {
+        chapterIdx: 10,
+        roomKey: 'master',
+        title: '11. Suíte Master do Casal',
+        metric: '10,23 m² (3,20 × 3,20 m) • PD 3,00 m',
+        highlight: 'Travessia para o dormitório master com cabeceira estofada em gomos até o teto, painéis Calacatta, arandelas douradas e saída envidraçada para o lazer.'
+      },
+      {
+        chapterIdx: 11,
+        roomKey: 'piscina',
+        title: '12. Deck, Piscina & Vista Gourmet',
+        metric: 'Quintal 39,50 m² • Piscina 7,62 m² (3,05 × 2,50 m)',
+        highlight: 'Passeio externo em perspectiva humana pelo deck contemplando a piscina Hijau proposta, espreguiçadeiras, jardim tropical e integração com a cozinha gourmet.'
+      }
     ];
 
-    let cinemaPosCurve = null;
-    let cinemaLookCurve = null;
-
-    function ensureCinemaCurves() {
-      if (cinemaPosCurve && cinemaLookCurve) return;
-      if (typeof THREE.CatmullRomCurve3 === 'function') {
-        const posPts = CINEMA_WAYPOINTS.map(wp => new THREE.Vector3(...wzPt(wp.camPos)));
-        const lookPts = CINEMA_WAYPOINTS.map(wp => new THREE.Vector3(...wzPt(wp.lookAt)));
-        cinemaPosCurve = new THREE.CatmullRomCurve3(posPts, false, 'centripetal', 0.5);
-        cinemaLookCurve = new THREE.CatmullRomCurve3(lookPts, false, 'centripetal', 0.5);
-        cinemaPosCurve.arcLengthDivisions = 800;
-        cinemaLookCurve.arcLengthDivisions = 800;
+    HUMAN_WALK_SEGMENTS = [
+      // Cap. 0 — Entrada Social -> Hall (porta_entrada x=5.48, z=4.474, w=1.20)
+      {
+        id: 'walk_entrada_hall',
+        chapterIdx: 0,
+        roomKey: 'fachada',
+        label: 'Entrada Social & Pórtico',
+        type: 'walk',
+        durationSec: 6.5,
+        points: [
+          [5.48, 1.98, 1.85],
+          [5.48, 2.00, 4.474],
+          [5.48, 2.02, 5.65]
+        ],
+        lookPoints: [
+          [5.48, 1.96, 6.20],
+          [5.35, 1.92, 7.10],
+          [3.10, 1.68, 5.10]
+        ]
+      },
+      // Cap. 1 — Hall -> Escritório (porta_escritorio x=4.725, z=5.680, w=0.80)
+      {
+        id: 'walk_hall_escritorio',
+        chapterIdx: 1,
+        roomKey: 'escritorio',
+        label: 'Acesso ao Escritório',
+        type: 'walk',
+        durationSec: 3.4,
+        points: [
+          [5.48, 2.02, 5.65],
+          [4.725, 2.02, 5.68],
+          [4.32, 2.02, 5.74]
+        ],
+        lookPoints: [
+          [3.10, 1.68, 5.10],
+          [2.55, 1.54, 4.55],
+          [2.35, 1.50, 4.42]
+        ]
+      },
+      {
+        id: 'look_escritorio',
+        chapterIdx: 1,
+        roomKey: 'escritorio',
+        label: 'Home Office Completo',
+        type: 'look',
+        durationSec: 4.6,
+        pos: [4.32, 2.02, 5.74],
+        lookPoints: [
+          [2.35, 1.50, 4.42],
+          [3.05, 1.56, 4.35],
+          [2.35, 1.48, 4.95]
+        ]
+      },
+      // Cap. 2 — Escritório -> Sala de Estar + Giro 360° Humano Completo
+      {
+        id: 'walk_escritorio_sala',
+        chapterIdx: 2,
+        roomKey: 'sala',
+        label: 'Caminhando para o Living',
+        type: 'walk',
+        durationSec: 5.2,
+        points: [
+          [4.32, 2.02, 5.74],
+          [4.725, 2.02, 5.68],
+          [5.48, 2.02, 5.72],
+          [5.55, 2.02, 7.05],
+          [5.55, 2.02, 8.42]
+        ],
+        lookPoints: [
+          [2.35, 1.48, 4.95],
+          [5.48, 1.85, 6.60],
+          [3.80, 1.82, 8.50],
+          [2.65, 1.84, 8.60],
+          [2.35, 1.86, 8.42]
+        ]
+      },
+      {
+        id: 'pan360_sala',
+        chapterIdx: 2,
+        roomKey: 'sala',
+        label: 'Sala de Estar • Giro Humano 360°',
+        type: 'pan360',
+        durationSec: 13.0,
+        pos: [5.55, 2.02, 8.42],
+        startYaw: Math.PI / 2,
+        deltaYaw: Math.PI * 2,
+        lookRadius: 3.2,
+        lookOffsetY: -0.16
+      },
+      // Cap. 3 — Sala -> Lavabo (porta_lavabo x=6.274, z=7.900, w=0.80)
+      {
+        id: 'walk_sala_lavabo',
+        chapterIdx: 3,
+        roomKey: 'lavabo',
+        label: 'Acesso ao Lavabo Social',
+        type: 'walk',
+        durationSec: 3.2,
+        points: [
+          [5.55, 2.02, 8.42],
+          [5.78, 2.01, 7.90],
+          [6.274, 2.00, 7.90],
+          [6.44, 2.00, 7.92]
+        ],
+        lookPoints: [
+          [2.35, 1.86, 8.42],
+          [6.60, 1.72, 7.90],
+          [7.55, 1.56, 7.95],
+          [7.58, 1.52, 7.82]
+        ]
+      },
+      {
+        id: 'look_lavabo',
+        chapterIdx: 3,
+        roomKey: 'lavabo',
+        label: 'Lavabo Completo • Moledo 3D',
+        type: 'look',
+        durationSec: 4.2,
+        pos: [6.44, 2.00, 7.92],
+        lookPoints: [
+          [7.58, 1.52, 7.82],
+          [7.58, 1.48, 8.36],
+          [7.55, 1.54, 8.02]
+        ]
+      },
+      // Cap. 4 — Lavabo -> Sala -> Cozinha (vao_03) -> Serviço -> Lavanderia
+      {
+        id: 'walk_lavabo_lavanderia',
+        chapterIdx: 4,
+        roomKey: 'lavanderia',
+        label: 'Travessia até a Lavanderia',
+        type: 'walk',
+        durationSec: 9.8,
+        points: [
+          [6.44, 2.00, 7.92],
+          [6.274, 2.00, 7.90],
+          [5.72, 2.02, 7.90],
+          [5.72, 2.02, 9.95],
+          [6.274, 2.02, 9.95],
+          [7.30, 2.02, 10.18],
+          [11.45, 2.02, 10.18],
+          [12.05, 2.01, 10.12],
+          [12.05, 2.00, 9.623],
+          [12.05, 2.00, 8.43],
+          [11.42, 2.00, 8.43],
+          [11.274, 2.00, 8.43],
+          [10.95, 2.00, 8.48]
+        ],
+        lookPoints: [
+          [7.55, 1.54, 8.02],
+          [5.72, 1.78, 8.60],
+          [5.72, 1.84, 10.20],
+          [7.80, 1.82, 10.80],
+          [9.60, 1.78, 11.20],
+          [10.80, 1.76, 10.40],
+          [12.05, 1.78, 9.60],
+          [12.05, 1.76, 8.43],
+          [11.80, 1.72, 8.43],
+          [9.20, 1.56, 8.10],
+          [8.55, 1.48, 7.95],
+          [8.45, 1.46, 7.92],
+          [8.35, 1.44, 7.92]
+        ]
+      },
+      {
+        id: 'walk_lavanderia_interior',
+        chapterIdx: 4,
+        roomKey: 'lavanderia',
+        label: 'Lavanderia Completa • Todos Móveis',
+        type: 'walk',
+        durationSec: 5.4,
+        points: [
+          [10.95, 2.00, 8.48],
+          [10.66, 2.00, 8.54],
+          [10.98, 2.00, 8.46]
+        ],
+        lookPoints: [
+          [8.35, 1.44, 7.92],
+          [8.50, 1.46, 7.78],
+          [8.65, 1.46, 7.94]
+        ]
+      },
+      // Cap. 5 — Lavanderia -> Cozinha Gourmet + Giro 360° Humano Completo
+      {
+        id: 'walk_lavanderia_cozinha360',
+        chapterIdx: 5,
+        roomKey: 'cozinha',
+        label: 'Retorno ao Espaço Gourmet',
+        type: 'walk',
+        durationSec: 8.2,
+        points: [
+          [10.98, 2.00, 8.46],
+          [11.274, 2.00, 8.43],
+          [11.48, 2.00, 8.43],
+          [12.05, 2.00, 8.43],
+          [12.05, 2.00, 9.623],
+          [12.05, 2.02, 10.25],
+          [11.50, 2.02, 10.45],
+          [11.50, 2.02, 13.98],
+          [9.45, 2.02, 13.98]
+        ],
+        lookPoints: [
+          [8.65, 1.46, 7.94],
+          [8.75, 1.48, 7.96],
+          [8.85, 1.52, 8.02],
+          [12.05, 1.80, 10.30],
+          [11.65, 1.82, 11.40],
+          [11.50, 1.80, 12.60],
+          [10.80, 1.78, 13.80],
+          [9.45, 1.82, 12.20],
+          [9.45, 1.86, 10.78]
+        ]
+      },
+      {
+        id: 'pan360_cozinha',
+        chapterIdx: 5,
+        roomKey: 'cozinha',
+        label: 'Cozinha Gourmet • Giro Humano 360°',
+        type: 'pan360',
+        durationSec: 14.5,
+        pos: [9.45, 2.02, 13.98],
+        startYaw: Math.PI,
+        deltaYaw: Math.PI * 2,
+        lookRadius: 3.2,
+        lookOffsetY: -0.16
+      },
+      // Cap. 6 — Cozinha -> Corredor (vao_02) -> Suíte 1 & Banho 1
+      {
+        id: 'walk_cozinha_suite1',
+        chapterIdx: 6,
+        roomKey: 'suite2',
+        label: 'Caminhando para a Suíte 1',
+        type: 'walk',
+        durationSec: 6.0,
+        points: [
+          [9.45, 2.02, 13.98],
+          [6.80, 2.02, 14.497],
+          [6.274, 2.01, 14.497],
+          [5.75, 2.01, 14.497],
+          [5.75, 2.02, 13.972],
+          [5.75, 2.02, 13.48],
+          [5.08, 2.02, 13.42]
+        ],
+        lookPoints: [
+          [9.45, 1.86, 10.78],
+          [6.00, 1.82, 14.497],
+          [5.75, 1.82, 14.20],
+          [5.75, 1.80, 13.20],
+          [4.20, 1.66, 12.40],
+          [3.10, 1.54, 12.00],
+          [2.65, 1.48, 11.85]
+        ]
+      },
+      {
+        id: 'look_suite1',
+        chapterIdx: 6,
+        roomKey: 'suite2',
+        label: 'Suíte 1 Completa',
+        type: 'look',
+        durationSec: 3.8,
+        pos: [5.08, 2.02, 13.42],
+        lookPoints: [
+          [2.65, 1.48, 11.85],
+          [2.85, 1.52, 12.85],
+          [3.50, 1.56, 14.20]
+        ]
+      },
+      {
+        id: 'walk_suite1_banho1',
+        chapterIdx: 6,
+        roomKey: 'suite2',
+        label: 'Acesso ao Banho 1',
+        type: 'walk',
+        durationSec: 3.0,
+        points: [
+          [5.08, 2.02, 13.42],
+          [4.02, 2.01, 13.48],
+          [4.02, 2.00, 13.972],
+          [4.06, 2.00, 14.32]
+        ],
+        lookPoints: [
+          [3.50, 1.56, 14.20],
+          [3.60, 1.54, 14.60],
+          [2.65, 1.48, 14.90],
+          [2.35, 1.44, 14.95]
+        ]
+      },
+      {
+        id: 'look_banho1',
+        chapterIdx: 6,
+        roomKey: 'suite2',
+        label: 'Banho 1 Completo • Box & Docol',
+        type: 'look',
+        durationSec: 3.8,
+        pos: [4.06, 2.00, 14.32],
+        lookPoints: [
+          [2.35, 1.44, 14.95],
+          [2.65, 1.44, 15.08],
+          [2.50, 1.48, 14.85]
+        ]
+      },
+      // Cap. 7 — Retorno ao Corredor & Roupeiro Piso-Teto
+      {
+        id: 'walk_banho1_roupeiro',
+        chapterIdx: 7,
+        roomKey: 'corredor',
+        label: 'Corredor & Roupeiro 6 Portas',
+        type: 'walk',
+        durationSec: 6.4,
+        points: [
+          [4.06, 2.00, 14.32],
+          [4.02, 2.00, 13.972],
+          [4.02, 2.02, 13.48],
+          [5.75, 2.02, 13.48],
+          [5.75, 2.01, 13.972],
+          [5.92, 2.00, 14.65],
+          [5.92, 2.00, 16.45]
+        ],
+        lookPoints: [
+          [2.50, 1.48, 14.85],
+          [4.20, 1.72, 13.40],
+          [5.75, 1.78, 13.55],
+          [5.75, 1.78, 14.80],
+          [5.35, 1.62, 15.40],
+          [5.25, 1.56, 15.85],
+          [5.25, 1.56, 15.45]
+        ]
+      },
+      // Cap. 8 — Corredor -> Suíte 2 & Banho 2
+      {
+        id: 'walk_corredor_suite2',
+        chapterIdx: 8,
+        roomKey: 'suite1',
+        label: 'Acesso à Suíte 2',
+        type: 'walk',
+        durationSec: 4.0,
+        points: [
+          [5.92, 2.00, 16.45],
+          [5.75, 2.01, 17.55],
+          [5.224, 2.02, 17.55],
+          [4.55, 2.02, 17.55]
+        ],
+        lookPoints: [
+          [5.25, 1.56, 15.45],
+          [4.80, 1.68, 17.80],
+          [3.35, 1.54, 18.65],
+          [2.75, 1.48, 19.05]
+        ]
+      },
+      {
+        id: 'look_suite2',
+        chapterIdx: 8,
+        roomKey: 'suite1',
+        label: 'Suíte 2 Completa',
+        type: 'look',
+        durationSec: 3.8,
+        pos: [4.55, 2.02, 17.55],
+        lookPoints: [
+          [2.75, 1.48, 19.05],
+          [3.05, 1.50, 19.35],
+          [3.55, 1.56, 16.80]
+        ]
+      },
+      {
+        id: 'walk_suite2_banho2',
+        chapterIdx: 8,
+        roomKey: 'suite1',
+        label: 'Acesso ao Banho 2',
+        type: 'walk',
+        durationSec: 2.8,
+        points: [
+          [4.55, 2.02, 17.55],
+          [3.90, 2.01, 17.42],
+          [3.90, 2.00, 16.972],
+          [3.98, 2.00, 16.58]
+        ],
+        lookPoints: [
+          [3.55, 1.56, 16.80],
+          [3.45, 1.52, 16.30],
+          [2.65, 1.46, 15.95],
+          [2.35, 1.44, 15.95]
+        ]
+      },
+      {
+        id: 'look_banho2',
+        chapterIdx: 8,
+        roomKey: 'suite1',
+        label: 'Banho 2 Completo • Box & Docol',
+        type: 'look',
+        durationSec: 3.8,
+        pos: [3.98, 2.00, 16.58],
+        lookPoints: [
+          [2.35, 1.44, 15.95],
+          [2.65, 1.44, 15.82],
+          [2.55, 1.48, 16.05]
+        ]
+      },
+      // Cap. 9 — Banho 2 -> Corredor -> Ala Master: Banho Master & Closet em U
+      {
+        id: 'walk_banho2_banhomaster',
+        chapterIdx: 9,
+        roomKey: 'master',
+        label: 'Caminhando para a Ala Master',
+        type: 'walk',
+        durationSec: 7.8,
+        points: [
+          [3.98, 2.00, 16.58],
+          [3.90, 2.00, 16.972],
+          [3.90, 2.02, 17.55],
+          [5.224, 2.02, 17.55],
+          [5.75, 2.00, 17.55],
+          [5.75, 2.01, 19.173],
+          [5.72, 2.02, 20.58],
+          [4.35, 2.02, 20.67],
+          [3.574, 2.01, 20.67],
+          [3.26, 2.00, 20.56]
+        ],
+        lookPoints: [
+          [2.55, 1.48, 16.05],
+          [4.20, 1.72, 17.55],
+          [5.60, 1.78, 17.55],
+          [5.75, 1.78, 18.40],
+          [5.75, 1.78, 19.80],
+          [5.50, 1.74, 20.65],
+          [4.10, 1.66, 20.90],
+          [2.80, 1.54, 21.80],
+          [2.20, 1.48, 22.15],
+          [2.05, 1.44, 22.30]
+        ]
+      },
+      {
+        id: 'look_banhomaster',
+        chapterIdx: 9,
+        roomKey: 'master',
+        label: 'Banho Master • Bancada Dupla & Box',
+        type: 'look',
+        durationSec: 4.4,
+        pos: [3.26, 2.00, 20.56],
+        lookPoints: [
+          [2.05, 1.44, 22.30],
+          [2.25, 1.44, 22.58],
+          [2.15, 1.50, 22.10]
+        ]
+      },
+      {
+        id: 'walk_banhomaster_closet',
+        chapterIdx: 9,
+        roomKey: 'master',
+        label: 'Closet Boutique Completo em U',
+        type: 'walk',
+        durationSec: 3.2,
+        points: [
+          [3.26, 2.00, 20.56],
+          [3.574, 2.01, 20.67],
+          [4.85, 2.02, 20.52]
+        ],
+        lookPoints: [
+          [2.15, 1.50, 22.10],
+          [4.40, 1.62, 21.60],
+          [4.85, 1.52, 22.85]
+        ]
+      },
+      {
+        id: 'look_closet',
+        chapterIdx: 9,
+        roomKey: 'master',
+        label: 'Closet • Vitrines Fumê & LED',
+        type: 'look',
+        durationSec: 4.0,
+        pos: [4.85, 2.02, 20.52],
+        lookPoints: [
+          [4.85, 1.52, 22.85],
+          [4.35, 1.52, 22.70],
+          [5.40, 1.58, 22.40]
+        ]
+      },
+      // Cap. 10 — Closet -> Suíte Master (vao_01 x=6.274, z=20.585)
+      {
+        id: 'walk_closet_suitemaster',
+        chapterIdx: 10,
+        roomKey: 'master',
+        label: 'Entrada na Suíte Master',
+        type: 'walk',
+        durationSec: 3.4,
+        points: [
+          [4.85, 2.02, 20.52],
+          [5.75, 2.02, 20.585],
+          [6.274, 2.02, 20.585],
+          [6.78, 2.02, 20.58]
+        ],
+        lookPoints: [
+          [5.40, 1.58, 22.40],
+          [7.40, 1.62, 21.80],
+          [7.95, 1.54, 22.40],
+          [8.15, 1.48, 22.65]
+        ]
+      },
+      {
+        id: 'look_suitemaster',
+        chapterIdx: 10,
+        roomKey: 'master',
+        label: 'Suíte Master • Cabeceira, Calacatta & TV',
+        type: 'look',
+        durationSec: 5.0,
+        pos: [6.78, 2.02, 20.58],
+        lookPoints: [
+          [8.15, 1.48, 22.65],
+          [9.10, 1.56, 21.85],
+          [8.35, 1.62, 20.30]
+        ]
+      },
+      // Cap. 11 — Saída da Suíte Master (porta_vidro_suite_master x=9.623, z=21.760) -> Deck & Piscina
+      {
+        id: 'walk_suitemaster_piscina',
+        chapterIdx: 11,
+        roomKey: 'piscina',
+        label: 'Saída para o Deck & Piscina',
+        type: 'walk',
+        durationSec: 5.8,
+        points: [
+          [6.78, 2.02, 20.58],
+          [8.85, 2.02, 21.15],
+          [9.15, 2.02, 21.76],
+          [9.623, 2.01, 21.76],
+          [10.85, 2.00, 21.45],
+          [10.75, 2.00, 20.38]
+        ],
+        lookPoints: [
+          [8.35, 1.62, 20.30],
+          [9.60, 1.72, 21.65],
+          [10.80, 1.66, 20.80],
+          [9.20, 1.48, 19.20],
+          [8.15, 1.32, 18.20],
+          [8.35, 1.35, 17.80]
+        ]
+      },
+      {
+        id: 'look_piscina_gourmet',
+        chapterIdx: 11,
+        roomKey: 'piscina',
+        label: 'Deck, Piscina & Vista da Cozinha Gourmet',
+        type: 'look',
+        durationSec: 7.2,
+        pos: [10.75, 2.00, 20.38],
+        lookPoints: [
+          [8.35, 1.35, 17.80],
+          [11.20, 1.42, 18.40],
+          [9.50, 1.78, 12.20]
+        ]
       }
+    ];
+
+    // Compila tempos acumulados por segmento e por capítulo + tabela legada CINEMA_WAYPOINTS (>= 40 nós)
+    let humanWalkTotalSec = 0;
+    const compiledWalkSegments = [];
+    const chapterFirstSec = new Map();
+    CINEMA_WAYPOINTS = [];
+
+    function buildRoundedSubpath(pts) {
+      if (!pts || pts.length <= 2) return pts ? pts.slice() : [];
+      const out = [pts[0]];
+      for (let i = 1; i < pts.length - 1; i++) {
+        const pPrev = pts[i - 1];
+        const pCur = pts[i];
+        const pNext = pts[i + 1];
+        const v1x = pCur[0] - pPrev[0], v1y = pCur[1] - pPrev[1], v1z = pCur[2] - pPrev[2];
+        const v2x = pNext[0] - pCur[0], v2y = pNext[1] - pCur[1], v2z = pNext[2] - pCur[2];
+        const len1 = Math.hypot(v1x, v1y, v1z);
+        const len2 = Math.hypot(v2x, v2y, v2z);
+        if (len1 < 1e-4 || len2 < 1e-4) {
+          out.push(pCur);
+          continue;
+        }
+        const r = Math.min(0.16, len1 * 0.32, len2 * 0.32);
+        const a = [pCur[0] - (v1x / len1) * r, pCur[1] - (v1y / len1) * r, pCur[2] - (v1z / len1) * r];
+        const b = [pCur[0] + (v2x / len2) * r, pCur[1] + (v2y / len2) * r, pCur[2] + (v2z / len2) * r];
+        for (let k = 0; k <= 4; k++) {
+          const u = k / 4;
+          const om = 1 - u;
+          out.push([
+            om * om * a[0] + 2 * om * u * pCur[0] + u * u * b[0],
+            om * om * a[1] + 2 * om * u * pCur[1] + u * u * b[1],
+            om * om * a[2] + 2 * om * u * pCur[2] + u * u * b[2]
+          ]);
+        }
+      }
+      out.push(pts[pts.length - 1]);
+      return out;
     }
 
-    evaluateCinemaSpline = function evaluateCinemaSpline(progress01) {
-      const raw = Number(progress01);
-      const t = Number.isFinite(raw) ? Math.max(0, Math.min(1, raw)) : 0;
-      const outPos = new THREE.Vector3();
-      const outLook = new THREE.Vector3();
-      const totalSegments = CINEMA_WAYPOINTS.length - 1;
-      let wpParam = t;
+    function computePolylineCumLengths(pts) {
+      const cum = [0];
+      for (let i = 1; i < pts.length; i++) {
+        const dx = pts[i][0] - pts[i - 1][0];
+        const dy = pts[i][1] - pts[i - 1][1];
+        const dz = pts[i][2] - pts[i - 1][2];
+        cum.push(cum[i - 1] + Math.hypot(dx, dy, dz));
+      }
+      return cum;
+    }
 
-      ensureCinemaCurves();
-      if (cinemaPosCurve && cinemaLookCurve) {
-        if (typeof cinemaPosCurve.getUtoTmapping === 'function' && typeof cinemaPosCurve.getPoint === 'function') {
-          const u = cinemaPosCurve.getUtoTmapping(t);
-          wpParam = u;
-          cinemaPosCurve.getPoint(u, outPos);
-          cinemaLookCurve.getPoint(u, outLook);
-        } else if (typeof cinemaPosCurve.getPointAt === 'function') {
-          cinemaPosCurve.getPointAt(t, outPos);
-          cinemaLookCurve.getPointAt(t, outLook);
-        } else if (typeof cinemaPosCurve.getPoint === 'function') {
-          cinemaPosCurve.getPoint(t, outPos);
-          cinemaLookCurve.getPoint(t, outLook);
-        }
-      } else {
-        const scaledFallback = t * totalSegments;
-        const i0 = Math.min(totalSegments - 1, Math.floor(scaledFallback));
-        const localT = scaledFallback - i0;
-        const aPos = wzPt(CINEMA_WAYPOINTS[i0].camPos);
-        const bPos = wzPt(CINEMA_WAYPOINTS[i0 + 1].camPos);
-        const aLook = wzPt(CINEMA_WAYPOINTS[i0].lookAt);
-        const bLook = wzPt(CINEMA_WAYPOINTS[i0 + 1].lookAt);
-        outPos.set(
-          aPos[0] + (bPos[0] - aPos[0]) * localT,
-          aPos[1] + (bPos[1] - aPos[1]) * localT,
-          aPos[2] + (bPos[2] - aPos[2]) * localT
-        );
-        outLook.set(
-          aLook[0] + (bLook[0] - aLook[0]) * localT,
-          aLook[1] + (bLook[1] - aLook[1]) * localT,
-          aLook[2] + (bLook[2] - aLook[2]) * localT
-        );
+    function samplePolylineByFraction(pts, cum, u) {
+      if (pts.length === 1) return pts[0];
+      const total = cum[cum.length - 1];
+      if (total <= 1e-6) return pts[0];
+      const target = Math.max(0, Math.min(total, u * total));
+      let hi = 1;
+      while (hi < cum.length - 1 && cum[hi] < target) hi++;
+      const lo = hi - 1;
+      const span = cum[hi] - cum[lo];
+      const f = span > 1e-6 ? (target - cum[lo]) / span : 0;
+      return [
+        pts[lo][0] + (pts[hi][0] - pts[lo][0]) * f,
+        pts[lo][1] + (pts[hi][1] - pts[lo][1]) * f,
+        pts[lo][2] + (pts[hi][2] - pts[lo][2]) * f
+      ];
+    }
+
+    let runningWalkMeters = 0;
+    for (const seg of HUMAN_WALK_SEGMENTS) {
+      const startSec = humanWalkTotalSec;
+      const dur = Math.max(0.1, Number(seg.durationSec) || 4.0);
+      humanWalkTotalSec += dur;
+      if (!chapterFirstSec.has(seg.chapterIdx)) {
+        chapterFirstSec.set(seg.chapterIdx, startSec);
       }
 
-      const wpIdx = Math.min(totalSegments, Math.floor(wpParam * totalSegments));
+      const entry = Object.assign({}, seg, {
+        startSec,
+        endSec: humanWalkTotalSec,
+        durationSec: dur,
+        startWalkMeters: runningWalkMeters
+      });
+
+      if (seg.type === 'walk') {
+        entry.smoothPoints = buildRoundedSubpath(seg.points);
+        entry.cumLengths = computePolylineCumLengths(entry.smoothPoints);
+        entry.lookCumLengths = computePolylineCumLengths(seg.lookPoints);
+        entry.segMeters = entry.cumLengths[entry.cumLengths.length - 1] || 0;
+        runningWalkMeters += entry.segMeters;
+        for (let k = 0; k < seg.points.length; k++) {
+          CINEMA_WAYPOINTS.push({
+            id: `${seg.id}_${k}`,
+            label: seg.label,
+            camPos: seg.points[k],
+            lookAt: seg.lookPoints[Math.min(seg.lookPoints.length - 1, k)]
+          });
+        }
+      } else if (seg.type === 'look') {
+        entry.lookCumLengths = computePolylineCumLengths(seg.lookPoints);
+        CINEMA_WAYPOINTS.push({
+          id: seg.id,
+          label: seg.label,
+          camPos: seg.pos,
+          lookAt: seg.lookPoints[0]
+        });
+      } else if (seg.type === 'pan360') {
+        const r = seg.lookRadius || 3.2;
+        for (let q = 0; q < 4; q++) {
+          const yawQ = seg.startYaw + (q / 4) * seg.deltaYaw;
+          CINEMA_WAYPOINTS.push({
+            id: `${seg.id}_q${q}`,
+            label: seg.label,
+            camPos: seg.pos,
+            lookAt: [seg.pos[0] - Math.sin(yawQ) * r, seg.pos[1] + (seg.lookOffsetY || -0.16), seg.pos[2] + Math.cos(yawQ) * r]
+          });
+        }
+      }
+      compiledWalkSegments.push(entry);
+    }
+
+    for (const ch of TOUR_CHAPTERS) {
+      ch.startSec = chapterFirstSec.get(ch.chapterIdx) || 0;
+    }
+    CINEMA_DURATION_SEC = humanWalkTotalSec;
+
+    function easeInOutSine01(x) {
+      const c = Math.max(0, Math.min(1, x));
+      return -(Math.cos(Math.PI * c) - 1) / 2;
+    }
+
+    function gentleEdgeEase01(u) {
+      const c = Math.max(0, Math.min(1, u));
+      // Combina 78% velocidade humana constante + 22% senoide suave nos inícios/paradas
+      return 0.78 * c + 0.22 * easeInOutSine01(c);
+    }
+
+    evaluateHumanWalk = function evaluateHumanWalk(progress01) {
+      const raw = Number(progress01);
+      const t = Number.isFinite(raw) ? Math.max(0, Math.min(1, raw)) : 0;
+      const targetSec = t * humanWalkTotalSec;
+      let seg = compiledWalkSegments[compiledWalkSegments.length - 1];
+      let segIdx = compiledWalkSegments.length - 1;
+      for (let i = 0; i < compiledWalkSegments.length; i++) {
+        if (targetSec <= compiledWalkSegments[i].endSec || i === compiledWalkSegments.length - 1) {
+          seg = compiledWalkSegments[i];
+          segIdx = i;
+          break;
+        }
+      }
+
+      const localRaw = seg.durationSec > 1e-6 ? (targetSec - seg.startSec) / seg.durationSec : 0;
+      const localU = Math.max(0, Math.min(1, localRaw));
+      const outPos = new THREE.Vector3();
+      const outLook = new THREE.Vector3();
+      let isMoving = false;
+
+      if (seg.type === 'walk') {
+        isMoving = true;
+        const easedU = gentleEdgeEase01(localU);
+        const planPos = samplePolylineByFraction(seg.smoothPoints, seg.cumLengths, easedU);
+        const planLook = samplePolylineByFraction(seg.lookPoints, seg.lookCumLengths, easeInOutSine01(localU));
+        const distWalked = seg.startWalkMeters + easedU * seg.segMeters;
+        const edgeEnvelope = Math.sin(Math.PI * localU);
+        const stepBobY = (!prefersReducedMotion && seg.segMeters > 0.4)
+          ? Math.sin(distWalked * 4.2) * 0.008 * edgeEnvelope
+          : 0;
+        const wPos = wzPt(planPos);
+        const wLook = wzPt(planLook);
+        outPos.set(wPos[0], wPos[1] + stepBobY, wPos[2]);
+        outLook.set(wLook[0], wLook[1] + stepBobY * 0.45, wLook[2]);
+      } else if (seg.type === 'pan360') {
+        const wPos = wzPt(seg.pos);
+        outPos.set(wPos[0], wPos[1], wPos[2]);
+        const spinU = easeInOutSine01(localU);
+        const yaw = seg.startYaw + spinU * seg.deltaYaw;
+        const r = seg.lookRadius || 3.2;
+        outLook.set(
+          wPos[0] + Math.sin(yaw) * r,
+          wPos[1] + (seg.lookOffsetY || -0.16),
+          wPos[2] + Math.cos(yaw) * r
+        );
+      } else {
+        const wPos = wzPt(seg.pos);
+        const planLook = samplePolylineByFraction(seg.lookPoints, seg.lookCumLengths, easeInOutSine01(localU));
+        const wLook = wzPt(planLook);
+        outPos.set(wPos[0], wPos[1], wPos[2]);
+        outLook.set(wLook[0], wLook[1], wLook[2]);
+      }
+
       return {
         position: outPos,
         lookAt: outLook,
         progress: t,
-        waypointIndex: wpIdx,
-        label: CINEMA_WAYPOINTS[wpIdx].label
+        waypointIndex: segIdx,
+        chapterIdx: seg.chapterIdx,
+        roomKey: seg.roomKey,
+        segmentType: seg.type,
+        isMoving,
+        label: seg.label
       };
     };
+
+    evaluateCinemaSpline = evaluateHumanWalk;
+    window.HUMAN_WALK_SEGMENTS = HUMAN_WALK_SEGMENTS;
+    window.TOUR_CHAPTERS = TOUR_CHAPTERS;
+    window.CINEMA_WAYPOINTS = CINEMA_WAYPOINTS;
+    window.evaluateHumanWalk = evaluateHumanWalk;
+    window.evaluateCinemaSpline = evaluateCinemaSpline;
 
     const btnCinemaVideo = document.getElementById('btn-cinema-video');
     const btnCinemaVideoText = document.getElementById('btn-cinema-video-text');
@@ -14899,27 +16450,26 @@
           }
         }
       } else if (isHeroTourRunning) {
-        tourStopTimer += delta;
-        const stop = TOUR_STOPS[currentTourStopIdx];
-        tmpTargetPos.set(...wzPt(stop.camPos));
-        tmpTargetLook.set(...wzPt(stop.lookAt));
-
-        if (prefersReducedMotion) {
-          camera.position.copy(tmpTargetPos);
-          camera.lookAt(tmpTargetLook);
-        } else {
-          camera.position.lerp(tmpTargetPos, delta * 1.15);
-          camera.getWorldDirection(tmpCurrentTarget);
-          tmpCurrentTarget.add(camera.position);
-          tmpCurrentTarget.lerp(tmpTargetLook, delta * 1.8);
-          camera.lookAt(tmpCurrentTarget);
+        heroTourElapsedSec += delta;
+        if (heroTourElapsedSec >= CINEMA_DURATION_SEC) {
+          heroTourElapsedSec = 0;
         }
+        const progress = heroTourElapsedSec / Math.max(1, CINEMA_DURATION_SEC);
+        const pose = evaluateHumanWalk(progress);
+        camera.up.set(0, 1, 0);
+        camera.position.copy(pose.position);
+        camera.lookAt(pose.lookAt);
+        lastHeroTourLook.copy(pose.lookAt);
+        player.pos.copy(pose.position);
+        syncPlayerRotToLook(pose.lookAt);
 
-        if (tourStopTimer >= stop.duration) {
-          tourStopTimer = 0;
-          currentTourStopIdx = (currentTourStopIdx + 1) % TOUR_STOPS.length;
+        if (Number.isFinite(pose.chapterIdx) && pose.chapterIdx !== currentTourStopIdx) {
+          currentTourStopIdx = pose.chapterIdx;
           updateTourCard(currentTourStopIdx);
           updateUrlState();
+        }
+        if (tourProgressFill) {
+          tourProgressFill.style.width = `${Math.max(2, progress * 100).toFixed(1)}%`;
         }
       } else if (!isTopDownView) {
         // Movimentação híbrida: teclado ou joystick touch, sem alocar vetores por quadro.
@@ -14940,6 +16490,15 @@
         const verticalMove = ((keys.up ? 1 : 0) - (keys.down ? 1 : 0)) * moveSpeed * 0.85;
 
         if (tmpMoveDir.lengthSq() > 0 || verticalMove !== 0) {
+          if (!isCinemaRecording) {
+            if (renderMatchState.open && renderMatchState.mode !== 'card') {
+              closeRenderMatchStage();
+            }
+            if (!renderMatchState.open && camera.fov !== 65) {
+              camera.fov = 65;
+              camera.updateProjectionMatrix();
+            }
+          }
           if (tmpMoveDir.lengthSq() > 0) {
             tmpMoveDir.normalize().multiplyScalar(moveSpeed);
             if (player.pos.y < 3.2) {
@@ -15059,6 +16618,7 @@
     updateDayNightCycle(17.5);
     syncAudioButton();
     syncRenderButton();
+    syncRoomRendersDock();
     drawMinimap();
     updateCurrentRoom(planXFromWorld(camera.position.x), camera.position.z);
 
