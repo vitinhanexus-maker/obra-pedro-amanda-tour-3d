@@ -1210,7 +1210,6 @@
     body.hud-hidden .cinema-rec-badge,
     body.hud-hidden .reticle {
       opacity: 0 !important;
-      visibility: hidden !important;
       pointer-events: none !important;
     }
 
@@ -9364,11 +9363,184 @@
     pbrStucco.bump.repeat.set(3, 3);
     pbrStucco.normal.repeat.set(3, 3);
 
+    // Grama Esmeralda Natural PBR (albedo multicamada de folhas + heightmap + Sobel normalMap)
+    function createNaturalGrassPBR(size = 768) {
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+
+      const hCanvas = document.createElement('canvas');
+      hCanvas.width = size;
+      hCanvas.height = size;
+      const hctx = hCanvas.getContext('2d', { willReadFrequently: true });
+
+      // 1. Base orgânica não-repetitiva de solo úmido e tapete de grama com manchas naturais de insolação
+      const step = 12;
+      for (let py = 0; py < size; py += step) {
+        for (let px = 0; px < size; px += step) {
+          const u = (px / size) * Math.PI * 2;
+          const v = (py / size) * Math.PI * 2;
+          const patch = Math.sin(u * 2 + 0.7) * Math.cos(v * 2 - 0.4) * 0.5
+            + Math.sin(u * 5 - v * 3) * 0.3
+            + Math.cos(u * 3 + v * 6) * 0.2;
+          const r = Math.max(34, Math.min(96, Math.round(58 + patch * 18)));
+          const g = Math.max(66, Math.min(142, Math.round(98 + patch * 24)));
+          const b = Math.max(22, Math.min(58, Math.round(34 + patch * 10)));
+          ctx.fillStyle = `rgb(${r},${g},${b})`;
+          ctx.fillRect(px, py, step + 1, step + 1);
+          const hv = Math.max(60, Math.min(150, Math.round(96 + patch * 22)));
+          hctx.fillStyle = `rgb(${hv},${hv},${hv})`;
+          hctx.fillRect(px, py, step + 1, step + 1);
+        }
+      }
+
+      // 2. Milhares de lâminas individuais curvadas em 3 camadas (sombra de raiz, folha esmeralda média e pontas iluminadas pelo sol)
+      let gSeed = 918273;
+      const gRand = () => {
+        gSeed = (gSeed * 1664525 + 1013904223) >>> 0;
+        return gSeed / 4294967296;
+      };
+      const bladeColors = [
+        ['rgba(32, 58, 18, 0.62)', 'rgb(64,64,64)', 2.0],
+        ['rgba(56, 98, 32, 0.70)', 'rgb(142,142,142)', 1.7],
+        ['rgba(78, 126, 44, 0.72)', 'rgb(186,186,186)', 1.5],
+        ['rgba(116, 162, 62, 0.65)', 'rgb(228,228,228)', 1.2]
+      ];
+      for (let layer = 0; layer < bladeColors.length; layer++) {
+        const [col, hCol, lw] = bladeColors[layer];
+        ctx.strokeStyle = col;
+        ctx.lineWidth = lw;
+        hctx.strokeStyle = hCol;
+        hctx.lineWidth = lw + 0.4;
+        const count = layer === 0 ? 3200 : 4200;
+        for (let i = 0; i < count; i++) {
+          const bx = gRand() * size;
+          const by = gRand() * size;
+          const ang = -Math.PI * 0.5 + (gRand() - 0.5) * 2.1;
+          const len = 7 + gRand() * 13;
+          const bend = (gRand() - 0.5) * 7;
+          const mx = bx + Math.cos(ang) * len * 0.5 + bend * 0.4;
+          const my = by + Math.sin(ang) * len * 0.5;
+          const ex = bx + Math.cos(ang) * len + bend;
+          const ey = by + Math.sin(ang) * len;
+          // Desenhar com wrap toroidal nas bordas para tiling 100% contínuo sem costura!
+          const wrapsX = bx < 18 ? [0, size] : (bx > size - 18 ? [0, -size] : [0]);
+          const wrapsY = by < 18 ? [0, size] : (by > size - 18 ? [0, -size] : [0]);
+          for (const wxOff of wrapsX) {
+            for (const wyOff of wrapsY) {
+              ctx.beginPath();
+              ctx.moveTo(bx + wxOff, by + wyOff);
+              ctx.quadraticCurveTo(mx + wxOff, my + wyOff, ex + wxOff, ey + wyOff);
+              ctx.stroke();
+
+              hctx.beginPath();
+              hctx.moveTo(bx + wxOff, by + wyOff);
+              hctx.quadraticCurveTo(mx + wxOff, my + wyOff, ex + wxOff, ey + wyOff);
+              hctx.stroke();
+            }
+          }
+        }
+      }
+
+      const map = markAlbedoTexture(new THREE.CanvasTexture(canvas));
+      map.wrapS = THREE.RepeatWrapping;
+      map.wrapT = THREE.RepeatWrapping;
+      map.repeat.set(4, 4);
+
+      const bump = markLinearTexture(new THREE.CanvasTexture(hCanvas));
+      bump.wrapS = THREE.RepeatWrapping;
+      bump.wrapT = THREE.RepeatWrapping;
+      bump.repeat.set(4, 4);
+
+      const normal = createSobelNormalMap(hCanvas, 2.25);
+      normal.wrapS = THREE.RepeatWrapping;
+      normal.wrapT = THREE.RepeatWrapping;
+      normal.repeat.set(4, 4);
+      return { map, bump, normal };
+    }
+
+    // Textura Botânica PBR de Folha Natural (nervura central clara + nervuras secundárias em espinha de peixe + normalMap)
+    function createBotanicalLeafPBR(size = 512) {
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+
+      const hCanvas = document.createElement('canvas');
+      hCanvas.width = size;
+      hCanvas.height = size;
+      const hctx = hCanvas.getContext('2d', { willReadFrequently: true });
+
+      const grad = ctx.createLinearGradient(0, size, 0, 0);
+      grad.addColorStop(0, '#183812');
+      grad.addColorStop(0.42, '#27551d');
+      grad.addColorStop(0.78, '#386f29');
+      grad.addColorStop(1, '#4b8636');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, size, size);
+
+      hctx.fillStyle = 'rgb(128,128,128)';
+      hctx.fillRect(0, 0, size, size);
+
+      // Sombreado sutil do vinco em V do limbo foliar
+      const sideGrad = ctx.createLinearGradient(0, 0, size, 0);
+      sideGrad.addColorStop(0, 'rgba(18, 40, 12, 0.24)');
+      sideGrad.addColorStop(0.46, 'rgba(255, 255, 255, 0.04)');
+      sideGrad.addColorStop(0.50, 'rgba(182, 224, 122, 0.30)');
+      sideGrad.addColorStop(0.54, 'rgba(255, 255, 255, 0.04)');
+      sideGrad.addColorStop(1, 'rgba(18, 40, 12, 0.24)');
+      ctx.fillStyle = sideGrad;
+      ctx.fillRect(0, 0, size, size);
+
+      // Nervura central botânica (midrib)
+      ctx.strokeStyle = 'rgba(168, 212, 106, 0.68)';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(size * 0.5, size);
+      ctx.lineTo(size * 0.5, size * 0.04);
+      ctx.stroke();
+
+      hctx.strokeStyle = 'rgb(218,218,218)';
+      hctx.lineWidth = 7;
+      hctx.beginPath();
+      hctx.moveTo(size * 0.5, size);
+      hctx.lineTo(size * 0.5, size * 0.04);
+      hctx.stroke();
+
+      // Nervuras secundárias paralelas arqueadas (padrão Strelitzia / Ficus / Palmeira tropical)
+      ctx.strokeStyle = 'rgba(148, 196, 92, 0.32)';
+      ctx.lineWidth = 2.0;
+      hctx.strokeStyle = 'rgb(176,176,176)';
+      hctx.lineWidth = 2.4;
+      for (let v = 1; v <= 18; v++) {
+        const y0 = size * (1 - v / 19);
+        const yTip = Math.max(8, y0 - size * 0.075);
+        for (const dir of [-1, 1]) {
+          ctx.beginPath();
+          ctx.moveTo(size * 0.5, y0);
+          ctx.quadraticCurveTo(size * (0.5 + dir * 0.24), y0 - size * 0.025, size * (0.5 + dir * 0.48), yTip);
+          ctx.stroke();
+
+          hctx.beginPath();
+          hctx.moveTo(size * 0.5, y0);
+          hctx.quadraticCurveTo(size * (0.5 + dir * 0.24), y0 - size * 0.025, size * (0.5 + dir * 0.48), yTip);
+          hctx.stroke();
+        }
+      }
+
+      const map = markAlbedoTexture(new THREE.CanvasTexture(canvas));
+      const normal = createSobelNormalMap(hCanvas, 1.45);
+      return { map, normal };
+    }
+
     const pbrTajMahal = createLuxuryMarblePBR('tajMahal');
     const pbrCalacatta = createLuxuryMarblePBR('calacatta');
     const pbrDarkGranite = createDarkGranitePBR();
     const pbrPlushRug = createPlushRugPBR();
     const pbrFlutedFabric = createFlutedFabricPBR();
+    const pbrNaturalGrass = createNaturalGrassPBR();
+    const pbrBotanicalLeaf = createBotanicalLeafPBR();
     const waterNormalTex = createWaterWaveNormalMap();
 
     materials = {
@@ -9507,7 +9679,20 @@
         roughness: 0.76
       }),
       floorDeck: new PhysMat({ color: 0x854d0e, roughness: 0.62 }),
-      floorGrass: new PhysMat({ color: 0x2d4a1d, roughness: 0.94 }),
+      floorGrass: new PhysMat({
+        name: 'Grama Esmeralda Natural',
+        color: 0xffffff,
+        map: pbrNaturalGrass.map,
+        normalMap: pbrNaturalGrass.normal,
+        bumpMap: pbrNaturalGrass.bump,
+        bumpScale: 0.045,
+        roughness: 0.85,
+        metalness: 0.0,
+        sheen: 0.42,
+        sheenRoughness: 0.68,
+        sheenColor: new THREE.Color(0x9ccc65),
+        envMapIntensity: 0.26
+      }),
       ceiling: new PhysMat({ color: 0xfbfaf8, roughness: 0.92, side: THREE.DoubleSide, envMapIntensity: 0.28 }),
       roofTile: new PhysMat({
         color: 0x8b9099,
@@ -9516,19 +9701,21 @@
         side: THREE.DoubleSide
       }),
       glass: new PhysMat({
-        color: 0xdcf0fa,
+        color: 0xf4fbff,
         transparent: true,
-        opacity: 0.32,
-        roughness: 0.04,
-        metalness: 0.12,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.04,
-        envMapIntensity: 1.0
+        opacity: 0.065,
+        depthWrite: false,
+        roughness: 0.05,
+        metalness: 0.0,
+        clearcoat: 0.08,
+        clearcoatRoughness: 0.12,
+        envMapIntensity: 0.08
       }),
       smokedGlass: new PhysMat({
         color: 0x3b2f26,
         transparent: true,
         opacity: 0.46,
+        depthWrite: false,
         roughness: 0.06,
         metalness: 0.25,
         clearcoat: 0.9,
@@ -9619,8 +9806,23 @@
       leatherChair: new PhysMat({ color: 0x78350f, roughness: 0.36, metalness: 0.08, clearcoat: 0.25 }),
       goldBrass: new PhysMat({ color: 0xd97706, roughness: 0.20, metalness: 0.92, envMapIntensity: 1.0 }),
       mirror: new PhysMat({ color: 0xffffff, roughness: 0.015, metalness: 0.99, clearcoat: 1.0, envMapIntensity: 1.15 }),
-      plantGreen: new PhysMat({ color: 0x1b5e20, roughness: 0.62, clearcoat: 0.12, clearcoatRoughness: 0.5 }),
-      ceramicPot: new PhysMat({ color: 0x5d4037, roughness: 0.72 }),
+      plantGreen: new PhysMat({
+        color: 0xffffff,
+        vertexColors: true,
+        map: pbrBotanicalLeaf.map,
+        normalMap: pbrBotanicalLeaf.normal,
+        roughness: 0.46,
+        metalness: 0.01,
+        clearcoat: 0.24,
+        clearcoatRoughness: 0.38,
+        sheen: 0.36,
+        sheenRoughness: 0.62,
+        sheenColor: new THREE.Color(0x8bc34a),
+        side: THREE.DoubleSide
+      }),
+      ceramicPot: new PhysMat({ color: 0x4e463f, normalMap: pbrStucco.normal, roughness: 0.72, clearcoat: 0.06 }),
+      plantSoil: new PhysMat({ color: 0x241911, normalMap: pbrStucco.normal, roughness: 0.96 }),
+      riverPebble: new PhysMat({ color: 0xe6e1d6, roughness: 0.58, clearcoat: 0.12 }),
       ledStripWarm: new PhysMat({
         color: 0xffe082,
         emissive: new THREE.Color(0xffcf78),
@@ -10611,7 +10813,8 @@
     // Pátio leste amplo das espreguiçadeiras e ducha externa (vai até o muro de fundos z = 24,85)
     addDeckRect(pool.x1, quintal.x1, poolZ0, 24.85);
     // Canteiros de jardim tropical ao redor da piscina (oeste e sul) e gramado permeável nos fundos atrás das suítes
-    addDeckRect(quintal.x0, pool.x0, poolZ0, 20.07, materials.floorGrass, 0.36);
+    addDeckRect(quintal.x0, pool.x0, poolZ0, 17.55, deckMat, 0.38);
+    addDeckRect(quintal.x0, pool.x0, 17.55, 20.07, materials.floorGrass, 0.36);
     addDeckRect(pool.x0, pool.x1, poolZ1, 20.07, materials.floorGrass, 0.36);
     addDeckRect(0.15, pool.x1, 23.42, 24.85, materials.floorGrass, 0.36);
     addDeckRect(12.28, 12.85, 15.40, 24.80, materials.floorGrass, 0.39);
@@ -10681,12 +10884,14 @@
       const rows = Math.max(4, Math.round(height / cellH));
       const stepX = width / cols;
       const stepY = height / rows;
+      const notch = opts.notchTopLeft || null;
       const seeds = [];
 
       for (let r = 0; r < rows; r++) {
         for (let c = 0; c < cols; c++) {
           const sx = Math.min(width - 0.02, Math.max(0.02, (c + 0.15 + rand() * 0.70) * stepX));
           const sy = Math.min(height - 0.02, Math.max(0.02, (r + 0.15 + rand() * 0.70) * stepY));
+          if (notch && sx < notch.xMax + 0.02 && sy > notch.yMin - 0.02) continue;
           const tier = rand();
           const weight = tier > 0.76 ? 0.010 : (tier < 0.22 ? -0.007 : (rand() - 0.5) * 0.005);
           seeds.push({ x: sx, y: sy, w: weight, jGap: 0.0018 + rand() * 0.0014, r1: rand(), r2: rand(), r3: rand() });
@@ -10695,10 +10900,23 @@
       if (width >= 0.45) {
         const extra = Math.max(4, Math.round(cols * rows * 0.16));
         for (let e = 0; e < extra; e++) {
+          const ex = 0.05 + rand() * (width - 0.10);
+          const ey = 0.05 + rand() * (height - 0.10);
+          if (notch && ex < notch.xMax + 0.03 && ey > notch.yMin - 0.03) continue;
+          let tooClose = false;
+          for (let sIdx = 0; sIdx < seeds.length; sIdx++) {
+            const dx0 = seeds[sIdx].x - ex;
+            const dy0 = seeds[sIdx].y - ey;
+            if (dx0 * dx0 + dy0 * dy0 < 0.115 * 0.115) {
+              tooClose = true;
+              break;
+            }
+          }
+          if (tooClose) continue;
           seeds.push({
-            x: 0.04 + rand() * (width - 0.08),
-            y: 0.04 + rand() * (height - 0.08),
-            w: -0.006 + rand() * 0.004,
+            x: ex,
+            y: ey,
+            w: -0.003 + rand() * 0.004,
             jGap: 0.0018 + rand() * 0.0012,
             r1: rand(), r2: rand(), r3: rand()
           });
@@ -10818,26 +11036,39 @@
           }
         }
 
-        if (poly.length < 3) continue;
-
-        let area2 = 0, cx = 0, cy = 0;
-        for (let v = 0; v < poly.length; v++) {
-          const p0 = poly[v];
-          const p1 = poly[(v + 1) % poly.length];
-          area2 += p0[0] * p1[1] - p1[0] * p0[1];
-          cx += p0[0];
-          cy += p0[1];
+        const candidatePolys = [];
+        if (notch && poly.some(pt => pt[0] < notch.xMax - 1e-4 && pt[1] > notch.yMin + 1e-4)) {
+          const partTallRight = clipHalfPlane(poly, -1, 0, -(notch.xMax + edgeMargin));
+          const partLowLeft = clipHalfPlane(
+            clipHalfPlane(poly, 1, 0, notch.xMax - edgeMargin),
+            0, 1, notch.yMin - edgeMargin
+          );
+          if (partTallRight.length >= 3) candidatePolys.push(partTallRight);
+          if (partLowLeft.length >= 3) candidatePolys.push(partLowLeft);
+        } else {
+          candidatePolys.push(poly);
         }
-        const area = Math.abs(area2) * 0.5;
-        if (area < 0.0020) continue;
-        cx /= poly.length;
-        cy /= poly.length;
 
-        // Subdivisão suave das arestas + campo contínuo 2D de ondulação rochosa (blocos vizinhos curvam juntos sem buracos!)
-        const subPoly = [];
-        for (let v = 0; v < poly.length; v++) {
-          const p0 = poly[v];
-          const p1 = poly[(v + 1) % poly.length];
+        for (const cPoly of candidatePolys) {
+          if (cPoly.length < 3) continue;
+          let area2 = 0, cx = 0, cy = 0;
+          for (let v = 0; v < cPoly.length; v++) {
+            const p0 = cPoly[v];
+            const p1 = cPoly[(v + 1) % cPoly.length];
+            area2 += p0[0] * p1[1] - p1[0] * p0[1];
+            cx += p0[0];
+            cy += p0[1];
+          }
+          const area = Math.abs(area2) * 0.5;
+          if (area < 0.0012) continue;
+          cx /= cPoly.length;
+          cy /= cPoly.length;
+
+          // Subdivisão suave das arestas + campo contínuo 2D de ondulação rochosa (blocos vizinhos curvam juntos sem buracos!)
+          const subPoly = [];
+          for (let v = 0; v < cPoly.length; v++) {
+            const p0 = cPoly[v];
+            const p1 = cPoly[(v + 1) % cPoly.length];
           subPoly.push(p0);
           const segLen = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
           if (segLen > 0.075) {
@@ -10847,7 +11078,11 @@
         const roughPoly = subPoly.map(([px0, py0]) => {
           const edgeFadeX = Math.min(1, Math.min(px0, width - px0) / 0.04);
           const edgeFadeY = Math.min(1, Math.min(py0, height - py0) / 0.04);
-          const fade = Math.max(0, Math.min(edgeFadeX, edgeFadeY));
+          let fade = Math.max(0, Math.min(edgeFadeX, edgeFadeY));
+          if (notch && px0 < notch.xMax + 0.05 && py0 > notch.yMin - 0.05) {
+            const dNotch = Math.max(Math.abs(px0 - notch.xMax), Math.abs(py0 - notch.yMin));
+            fade = Math.min(fade, Math.max(0, (dNotch - 0.008) / 0.04));
+          }
           const wxOff = (Math.sin(px0 * 17.3 + py0 * 23.1 + seed0 * 0.01) * 0.0065 + Math.cos(py0 * 41.7 - px0 * 13.9) * 0.0032) * fade;
           const wyOff = (Math.cos(px0 * 21.9 - py0 * 16.4 + seed0 * 0.02) * 0.0065 + Math.sin(px0 * 37.2 + py0 * 29.5) * 0.0032) * fade;
           return [px0 + wxOff, py0 + wyOff];
@@ -10929,6 +11164,7 @@
           // Topo rochoso facetado (R3 -> Apex)
           pushTri(a3[0], a3[1], a3[2], b3[0], b3[1], b3[2], apexX, apexY, apexZ, colInner, colInner, colApex);
         }
+        }
       }
 
       const geom = new THREE.BufferGeometry();
@@ -10944,14 +11180,34 @@
 
     function addMoledoSculptedPanel(targetGroup, id, width, height, cx, cy, cz, rotY, opts = {}) {
       const maxDepth = opts.maxDepth || 0.048;
-      // Fundo escuro de junta seca encostado na alvenaria
-      const backMesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, 0.008), materials.moledoJointBack);
       const fwdX = Math.sin(rotY);
       const fwdZ = Math.cos(rotY);
-      backMesh.position.set(cx - fwdX * (maxDepth * 0.48), cy, cz - fwdZ * (maxDepth * 0.48));
-      backMesh.rotation.y = rotY;
-      backMesh.receiveShadow = true;
-      targetGroup.add(backMesh);
+      const rightX = Math.cos(rotY);
+      const rightZ = -Math.sin(rotY);
+      // Fundo escuro de junta seca encostado na alvenaria (respeitando recorte em L da marquise quando houver notchTopLeft)
+      if (opts.notchTopLeft) {
+        const nx = opts.notchTopLeft.xMax;
+        const ny = opts.notchTopLeft.yMin;
+        const backGroup = new THREE.Group();
+        backGroup.position.set(cx - fwdX * (maxDepth * 0.48), cy, cz - fwdZ * (maxDepth * 0.48));
+        backGroup.rotation.y = rotY;
+        const bLow = new THREE.Mesh(new THREE.BoxGeometry(nx, ny, 0.008), materials.moledoJointBack);
+        bLow.position.set(-width / 2 + nx / 2, -height / 2 + ny / 2, 0);
+        bLow.receiveShadow = true;
+        backGroup.add(bLow);
+        const bTallW = width - nx;
+        const bTall = new THREE.Mesh(new THREE.BoxGeometry(bTallW, height, 0.008), materials.moledoJointBack);
+        bTall.position.set(nx + bTallW / 2 - width / 2, 0, 0);
+        bTall.receiveShadow = true;
+        backGroup.add(bTall);
+        targetGroup.add(backGroup);
+      } else {
+        const backMesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, 0.008), materials.moledoJointBack);
+        backMesh.position.set(cx - fwdX * (maxDepth * 0.48), cy, cz - fwdZ * (maxDepth * 0.48));
+        backMesh.rotation.y = rotY;
+        backMesh.receiveShadow = true;
+        targetGroup.add(backMesh);
+      }
 
       const stoneGeom = buildSculptedMoledoWallCladding(width, height, opts);
       const stoneMesh = new THREE.Mesh(stoneGeom, materials.wallMoledo);
@@ -10965,13 +11221,22 @@
     }
 
     // =========================================================================
-    // FACHADA SUART JUNIOR: EMPENA ESQUERDA E MURO DIREITO DA GARAGEM EM PEDRA MOLEDO 3D REAL
+    // FACHADA SUART JUNIOR: EMPENA ESQUERDA EM BLOCO ÚNICO SEM EMENDA E MURO DIREITO DA GARAGEM EM PEDRA MOLEDO 3D REAL
     // =========================================================================
     const moledoFacadeGroup = new THREE.Group();
     moledoFacadeGroup.userData.facadeRole = 'pedra_moledo_3d';
-    // 1. Empena Esquerda contínua na torre frontal (par_13 + plat_fr_esc_s: x = 1.495..3.805 até topo da platibanda +3.50 m) + trecho sob a marquise até x = 4.805 + retornos
-    addMoledoSculptedPanel(moledoFacadeGroup, 'fachada_moledo_par13_frente', 2.31, 3.50, 2.65, 0.40 + 1.75, 3.972, Math.PI, { seed: 1301, maxDepth: 0.050, cellW: 0.25, cellH: 0.19 });
-    addMoledoSculptedPanel(moledoFacadeGroup, 'fachada_moledo_par13_torre', 1.00, 2.98, 4.305, 0.40 + 1.49, 3.972, Math.PI, { seed: 1302, maxDepth: 0.048, cellW: 0.24, cellH: 0.18 });
+    // 1. Bloco único contínuo sem linha divisória em toda a frente de par_13 (x = 1.495..4.805, w = 3.31 m; torre até +3.50 m e recorte sob marquise +2.98 m em x = 3.805..4.805)
+    addMoledoSculptedPanel(
+      moledoFacadeGroup,
+      'fachada_moledo_par13_frente',
+      3.31,
+      3.50,
+      3.150,
+      0.40 + 1.75,
+      3.972,
+      Math.PI,
+      { seed: 1301, maxDepth: 0.050, cellW: 0.25, cellH: 0.19, notchTopLeft: { xMax: 1.00, yMin: 2.98 } }
+    );
     addMoledoSculptedPanel(moledoFacadeGroup, 'fachada_moledo_par19_retorno', 0.54, 2.98, 4.824, 0.40 + 1.49, 4.27, Math.PI / 2, { seed: 1901, maxDepth: 0.044, cellW: 0.22, cellH: 0.19 });
     addMoledoSculptedPanel(moledoFacadeGroup, 'fachada_moledo_par13_oeste', 0.36, 3.50, 1.476, 0.40 + 1.75, 4.17, -Math.PI / 2, { seed: 1601, maxDepth: 0.044, cellW: 0.20, cellH: 0.19 });
 
@@ -11015,16 +11280,33 @@
     // =========================================================================
     // FACHADA SUART JUNIOR: FUNDO DA GARAGEM & PAINEL RIPADO
     // =========================================================================
-    // Parede de fundo da garagem em placas lisas tom areia/porcelanato
-    // Painel Ripado de Madeira no Fundo Direito da Garagem e Painel Lateral da Entrada (conforme tourArchitecture.facade.panos)
+    // Painel Ripado de Madeira no Fundo Direito da Garagem e Painel Lateral da Entrada com mesma densidade de ripas (2.80 / 2.22)
     const woodSlatsGaragePanel = new THREE.Mesh(new THREE.BoxGeometry(2.22, 3.0, 0.05), materials.woodSlats);
     woodSlatsGaragePanel.position.set(11.71, 0.40 + 1.5, 7.21);
     woodSlatsGaragePanel.castShadow = true;
+    woodSlatsGaragePanel.receiveShadow = true;
+    woodSlatsGaragePanel.userData.facadeRole = 'garage_back_slatted_panel';
     houseGroup.add(woodSlatsGaragePanel);
 
-    const woodEntrySidePanel = new THREE.Mesh(new THREE.BoxGeometry(0.03, 3.0, 2.80), materials.woodPortal);
+    const woodEntryUvScaleX = 2.80 / 2.22;
+    const woodEntrySideGeom = new THREE.BoxGeometry(0.03, 3.0, 2.80);
+    woodEntrySideGeom.userData = { uvScaleX: woodEntryUvScaleX };
+    if (woodEntrySideGeom.attributes && woodEntrySideGeom.attributes.uv) {
+      const entryUv = woodEntrySideGeom.attributes.uv;
+      for (let i = 0; i < 8; i++) {
+        if (typeof entryUv.setX === 'function' && typeof entryUv.getX === 'function') {
+          entryUv.setX(i, entryUv.getX(i) * woodEntryUvScaleX);
+        } else if (entryUv.array) {
+          entryUv.array[i * 2] *= woodEntryUvScaleX;
+        }
+      }
+      entryUv.needsUpdate = true;
+    }
+    const woodEntrySidePanel = new THREE.Mesh(woodEntrySideGeom, materials.woodSlats);
     woodEntrySidePanel.position.set(6.36, 0.40 + 1.5, 5.80);
     woodEntrySidePanel.castShadow = true;
+    woodEntrySidePanel.receiveShadow = true;
+    woodEntrySidePanel.userData.facadeRole = 'garage_entry_slatted_panel';
     houseGroup.add(woodEntrySidePanel);
 
     // Helper para extrudar lajes horizontais poligonais auditadas (com furos opcionais) sem extrapolar platibandas
@@ -11189,34 +11471,222 @@
       return mesh;
     }
 
-    // PAISAGISMO TROPICAL FRONTAL (Cicas no jardim esquerdo em frente à pedra Moledo — limitadas antes da face norte de par_13 em z = 3,998 m)
     // =========================================================================
-    const FRONT_GARDEN_BOUNDS = { xMin: 1.68, xMax: 4.58, zMin: 0.25, zMax: 3.96 };
+    // GERADOR BOTÂNICO 3D REALISTA (FOLHAS ARQUEADAS EM V-FOLD COM PECÍOLO, NERVURAS E TUFOS DE GRAMA 3D)
+    // =========================================================================
+    function createArchedBotanicalLeafGeometry(length, maxWidth, archRise, tipDrop, shade = 1.0, segments = 6) {
+      const cols = 3; // borda esquerda (-1), nervura central (0), borda direita (+1)
+      const rows = segments + 1;
+      const rawPts = [];
+      const rawUvs = [];
+      const rawCols = [];
+
+      for (let r = 0; r < rows; r++) {
+        const t = r / segments;
+        const z = t * length;
+        const yBase = Math.sin(t * Math.PI * 0.76) * archRise - (t * t) * tipDrop;
+        let halfW;
+        if (t < 0.16) {
+          halfW = maxWidth * 0.055 * (1 + t * 1.5);
+        } else {
+          const bt = (t - 0.14) / 0.86;
+          halfW = maxWidth * 0.5 * Math.sin(Math.pow(Math.max(0, Math.min(1, bt)), 0.68) * Math.PI);
+        }
+        const vCrease = halfW * 0.16;
+
+        // Gradiente natural de clorofila da base sombreada até a ponta iluminada
+        const cr = Math.min(1, (0.56 + t * 0.42) * shade);
+        const cg = Math.min(1, (0.72 + t * 0.30) * shade);
+        const cb = Math.min(1, (0.48 + t * 0.28) * shade);
+
+        // Esquerda, Centro (midrib elevado) e Direita
+        rawPts.push([-halfW, yBase - vCrease * 0.5, z]);
+        rawPts.push([0, yBase + vCrease, z]);
+        rawPts.push([halfW, yBase - vCrease * 0.5, z]);
+
+        rawUvs.push([0.02, t], [0.50, t], [0.98, t]);
+        rawCols.push(
+          [cr * 0.90, cg * 0.92, cb * 0.88],
+          [Math.min(1, cr * 1.08), Math.min(1, cg * 1.06), Math.min(1, cb * 1.02)],
+          [cr * 0.90, cg * 0.92, cb * 0.88]
+        );
+      }
+
+      let minX = Infinity, maxX = -Infinity;
+      let minY = Infinity, maxY = -Infinity;
+      let minZ = Infinity, maxZ = -Infinity;
+      for (const [px, py, pz] of rawPts) {
+        if (px < minX) minX = px; if (px > maxX) maxX = px;
+        if (py < minY) minY = py; if (py > maxY) maxY = py;
+        if (pz < minZ) minZ = pz; if (pz > maxZ) maxZ = pz;
+      }
+      const midX = (minX + maxX) * 0.5;
+      const midY = (minY + maxY) * 0.5;
+      const midZ = (minZ + maxZ) * 0.5;
+
+      const positions = [];
+      const uvs = [];
+      const colors = [];
+      const emit = idx => {
+        const p = rawPts[idx], uv = rawUvs[idx], c = rawCols[idx];
+        positions.push(p[0] - midX, p[1] - midY, p[2] - midZ);
+        uvs.push(uv[0], uv[1]);
+        colors.push(c[0], c[1], c[2]);
+      };
+
+      for (let r = 0; r < segments; r++) {
+        const i0 = r * cols;
+        const i1 = (r + 1) * cols;
+        // Metade esquerda (borda esq -> midrib)
+        emit(i0); emit(i0 + 1); emit(i1 + 1);
+        emit(i0); emit(i1 + 1); emit(i1);
+        // Metade direita (midrib -> borda dir)
+        emit(i0 + 1); emit(i0 + 2); emit(i1 + 2);
+        emit(i0 + 1); emit(i1 + 2); emit(i1 + 1);
+      }
+
+      const geom = new THREE.BufferGeometry();
+      geom.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(positions), 3));
+      geom.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(uvs), 2));
+      geom.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(colors), 3));
+      geom.computeVertexNormals();
+      geom.hx = Math.max(0.005, (maxX - minX) * 0.5);
+      geom.hy = Math.max(0.005, (maxY - minY) * 0.5);
+      geom.hz = Math.max(0.005, (maxZ - minZ) * 0.5);
+      geom.stemOffsetY = midY;
+      geom.stemOffsetZ = midZ;
+      return geom;
+    }
+
+    function addBotanicalFrond(parent, originX, originZ, baseX, baseY, baseZ, yaw, pitchUp, geom, bounds) {
+      const m = new THREE.Mesh(geom, materials.plantGreen);
+      m.userData.partRole = 'folha_botanica_3d';
+      // Posicionar o centro da malha de forma que a base do pecíolo nasça em (baseX, baseY, baseZ) ao longo de yaw
+      const reach = geom.stemOffsetZ * Math.cos(pitchUp);
+      const lift = geom.stemOffsetY + geom.stemOffsetZ * Math.sin(pitchUp);
+      m.position.set(
+        baseX + Math.sin(yaw) * reach,
+        baseY + lift,
+        baseZ + Math.cos(yaw) * reach
+      );
+      m.rotation.set(-pitchUp, yaw, 0);
+      m.castShadow = geom.hz >= 0.16;
+      m.receiveShadow = true;
+      clampPlantMeshToBounds(m, originX, originZ, geom.hx, geom.hy, geom.hz, bounds);
+      parent.add(m);
+      return m;
+    }
+
+    // Tufos 3D sutis de grama natural nos gramados frontal e posterior (quebrando a silhueta plana da grama vista de perto)
+    function addNaturalGrassTuft(tx, ty, tz, scale, bounds) {
+      const tg = new THREE.Group();
+      tg.position.set(tx, ty, tz);
+      tg.userData.partRole = 'grama_tufo_3d';
+      const bladeGeom = createArchedBotanicalLeafGeometry(0.068 * scale, 0.012 * scale, 0.042 * scale, 0.010 * scale, 0.64, 4);
+      for (let b = 0; b < 9; b++) {
+        const yaw = (b / 9) * Math.PI * 2 + (tx * 3.1 + tz * 1.7);
+        const rOff = (0.008 + (b % 3) * 0.010) * scale;
+        const blade = new THREE.Mesh(bladeGeom, materials.plantGreen);
+        blade.position.set(Math.sin(yaw) * rOff, bladeGeom.hy * 0.9, Math.cos(yaw) * rOff);
+        blade.rotation.set(-0.78 - (b % 3) * 0.14, yaw, 0);
+        clampPlantMeshToBounds(blade, tx, tz, bladeGeom.hx, bladeGeom.hy, bladeGeom.hz, bounds);
+        tg.add(blade);
+      }
+      houseGroup.add(tg);
+    }
+
+    // PAISAGISMO TROPICAL FRONTAL REALISTA (Strelitzias / Pleomeles esculturais em vasos vietnamitas grafite-areia com seixos brancos diante da Pedra Moledo)
+    // =========================================================================
+    const FRONT_GARDEN_BOUNDS = { xMin: 1.66, xMax: 4.58, zMin: 0.25, zMax: 3.92 };
     function createSculpturalCyca(x, z, scale = 1.0, bounds = FRONT_GARDEN_BOUNDS) {
       const g = new THREE.Group();
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.11 * scale, 0.15 * scale, 0.45 * scale, 12), materials.ceramicPot);
-      trunk.position.set(0, 0.225 * scale, 0);
-      trunk.castShadow = true;
-      clampPlantMeshToBounds(trunk, x, z, 0.15 * scale, 0.225 * scale, 0.15 * scale, bounds);
-      g.add(trunk);
+      const potR = 0.25 * scale, potH = 0.44 * scale;
+      // Vaso vietnamita cônico contemporâneo + borda espessa + substrato escuro + camada densa de seixos rolados claros
+      const pot = new THREE.Mesh(new THREE.CylinderGeometry(potR, potR * 0.72, potH, 24), materials.ceramicPot);
+      pot.position.set(0, potH * 0.5, 0);
+      pot.castShadow = true;
+      pot.receiveShadow = true;
+      clampPlantMeshToBounds(pot, x, z, potR, potH * 0.5, potR, bounds);
+      g.add(pot);
 
-      // Leque direcionado para a rua (-z) e laterais, sem atravessar par_13 para dentro do Escritório
-      for (let i = 0; i < 11; i++) {
-        const lw = 0.09 * scale, lh = 0.02 * scale, ld = 0.68 * scale;
-        const leaf = new THREE.Mesh(new THREE.BoxGeometry(lw, lh, ld), materials.plantGreen);
-        const t = (i / 10) - 0.5; // [-0.5, +0.5]
-        const a = -Math.PI / 2 + t * Math.PI * 0.88; // arco frontal voltado para -z (rua)
-        leaf.position.set(Math.cos(a) * 0.20 * scale, (0.36 + (i % 2) * 0.08) * scale, Math.sin(a) * 0.20 * scale);
-        leaf.rotation.set(0.38 * Math.sin(a), -a + Math.PI / 2, 0.25 * Math.cos(a));
-        clampPlantMeshToBounds(leaf, x, z, lw / 2, lh / 2, ld / 2, bounds);
-        g.add(leaf);
+      const rim = new THREE.Mesh(new THREE.CylinderGeometry(potR * 1.05, potR * 1.01, 0.038 * scale, 24), materials.ceramicPot);
+      rim.position.set(0, potH - 0.018 * scale, 0);
+      clampPlantMeshToBounds(rim, x, z, potR * 1.05, 0.019 * scale, potR * 1.05, bounds);
+      g.add(rim);
+
+      const soil = new THREE.Mesh(new THREE.CylinderGeometry(potR * 0.94, potR * 0.92, 0.024 * scale, 18), materials.plantSoil);
+      soil.position.set(0, potH - 0.008 * scale, 0);
+      clampPlantMeshToBounds(soil, x, z, potR * 0.94, 0.012 * scale, potR * 0.94, bounds);
+      g.add(soil);
+
+      for (let p = 0; p < 11; p++) {
+        const pa = (p / 11) * Math.PI * 2 + 0.35;
+        const distP = potR * (p % 2 === 0 ? 0.62 : 0.36);
+        const pr = (0.026 + (p % 3) * 0.005) * scale;
+        const peb = new THREE.Mesh(new THREE.SphereGeometry(pr, 8, 6), materials.riverPebble);
+        peb.scale.set(1.18, 0.50, 0.94);
+        peb.position.set(Math.cos(pa) * distP, potH + 0.006 * scale, Math.sin(pa) * distP);
+        clampPlantMeshToBounds(peb, x, z, pr * 1.2, pr * 0.6, pr * 1.2, bounds);
+        g.add(peb);
       }
-      g.position.set(x, 0.35, z);
+
+      // 3 hastes botânicas orgânicas escalonadas (Strelitzia / Raphis tropical multicaule)
+      const stemSpecs = [
+        [0.0, 0.0, 0.22 * scale, 0.028 * scale],
+        [-0.055 * scale, -0.025 * scale, 0.30 * scale, 0.022 * scale],
+        [0.052 * scale, -0.020 * scale, 0.26 * scale, 0.024 * scale]
+      ];
+      for (const [sx, sz, sh, sr] of stemSpecs) {
+        const stem = new THREE.Mesh(new THREE.CylinderGeometry(sr * 0.78, sr, sh, 10), materials.plantSoil);
+        stem.position.set(sx, potH + sh * 0.48, sz);
+        clampPlantMeshToBounds(stem, x, z, sr, sh * 0.5, sr, bounds);
+        g.add(stem);
+      }
+
+      // Coroa tripla de frondes botânicas largas arqueadas em V-fold (sombra profunda na base + folhas médias + brotos centrais altos)
+      const lowerGeom = createArchedBotanicalLeafGeometry(0.58 * scale, 0.175 * scale, 0.20 * scale, 0.16 * scale, 0.78, 7);
+      const midGeom   = createArchedBotanicalLeafGeometry(0.54 * scale, 0.165 * scale, 0.28 * scale, 0.11 * scale, 0.92, 7);
+      const crownGeom = createArchedBotanicalLeafGeometry(0.46 * scale, 0.145 * scale, 0.34 * scale, 0.06 * scale, 1.04, 6);
+
+      for (let i = 0; i < 9; i++) {
+        const u = (i / 8) - 0.5;
+        const yaw = Math.PI + u * Math.PI * 1.32;
+        addBotanicalFrond(g, x, z, Math.sin(yaw) * 0.04 * scale, potH + 0.12 * scale, Math.cos(yaw) * 0.04 * scale, yaw, 0.12 + (i % 2) * 0.08, lowerGeom, bounds);
+      }
+      for (let j = 0; j < 8; j++) {
+        const u = (j / 7) - 0.5;
+        const yaw = Math.PI + u * Math.PI * 1.18 + 0.11;
+        addBotanicalFrond(g, x, z, Math.sin(yaw) * 0.03 * scale, potH + 0.20 * scale, Math.cos(yaw) * 0.03 * scale, yaw, 0.36 + (j % 2) * 0.10, midGeom, bounds);
+      }
+      for (let k = 0; k < 5; k++) {
+        const u = (k / 4) - 0.5;
+        const yaw = Math.PI + u * Math.PI * 0.86 - 0.06;
+        addBotanicalFrond(g, x, z, Math.sin(yaw) * 0.02 * scale, potH + 0.27 * scale, Math.cos(yaw) * 0.02 * scale, yaw, 0.64 + (k % 2) * 0.08, crownGeom, bounds);
+      }
+
+      g.position.set(x, 0.34, z);
       houseGroup.add(g);
     }
 
-    createSculpturalCyca(2.15, 3.48, 1.05);
-    createSculpturalCyca(3.55, 3.48, 0.95);
+    createSculpturalCyca(2.15, 3.26, 1.04);
+    createSculpturalCyca(3.46, 3.26, 0.96);
+
+    // Tufos 3D naturais espalhados estritamente sobre a grama visível (excluindo x >= 3.80 && z >= 2.00 onde há piso de acesso!)
+    for (const [gx, gz, gs] of [
+      [1.92, 0.85, 1.00], [2.48, 1.32, 1.12], [3.18, 0.88, 0.95], [4.05, 1.38, 1.05],
+      [1.88, 2.15, 1.02], [2.68, 2.32, 1.10], [3.38, 2.18, 0.94], [3.28, 2.86, 0.98],
+      [1.90, 3.32, 0.92], [2.82, 3.48, 0.96],
+      [0.82, 6.20, 0.90], [0.82, 11.40, 0.95], [0.82, 15.60, 0.92], [0.82, 19.80, 0.96],
+      [2.10, 24.15, 1.02], [3.65, 24.25, 1.08], [5.25, 24.12, 0.95], [6.95, 24.22, 1.04],
+      [8.45, 24.18, 0.96], [12.56, 17.40, 0.90], [12.56, 21.85, 0.94]
+    ]) {
+      const bounds = gz < 4.0
+        ? (gz >= 1.92 ? { xMin: 1.66, xMax: 3.72, zMin: 1.96, zMax: 3.90 } : FRONT_GARDEN_BOUNDS)
+        : (gx < 1.45 ? { xMin: 0.22, xMax: 1.42, zMin: 4.80, zMax: 23.10 }
+          : (gx > 12.2 ? { xMin: 12.32, xMax: 12.80, zMin: 15.80, zMax: 24.70 }
+            : { xMin: 0.30, xMax: 9.45, zMin: 23.60, zMax: 24.75 }));
+      addNaturalGrassTuft(gx, gz < 4.0 ? 0.34 : 0.36, gz, gs, bounds);
+    }
 
     // Domus Zenital Lavabo (1,40m x 0,60m — tourArchitecture.domus)
     const domus = tourArchitecture.domus;
@@ -11528,25 +11998,31 @@
     }
 
 
-    // Decoração e Vasos do Corredor Lateral (confinados entre par_33 x=0,149 m e par_15 x=1,498 m)
+    // Decoração e Vasos Botânicos do Corredor Lateral (confinados entre par_33 x=0,149 m e par_15 x=1,498 m)
     const CORRIDOR_PLANT_BOUNDS = { xMin: 0.19, xMax: 1.45, zMin: 4.80, zMax: 23.20 };
     function createPlant(x, z, bounds = CORRIDOR_PLANT_BOUNDS) {
       const g = new THREE.Group();
-      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.18, 0.52, 20), materials.ceramicPot);
-      pot.position.set(0, 0.26, 0);
+      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.16, 0.48, 20), materials.ceramicPot);
+      pot.position.set(0, 0.24, 0);
       pot.castShadow = true;
-      clampPlantMeshToBounds(pot, x, z, 0.22, 0.26, 0.22, bounds);
+      clampPlantMeshToBounds(pot, x, z, 0.21, 0.24, 0.21, bounds);
       g.add(pot);
-      for (let i = 0; i < 7; i++) {
-        const r = 0.24;
-        const leaf = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 8), materials.plantGreen);
-        leaf.scale.set(0.95, 0.22, 1.25);
-        const a = (i / 7) * Math.PI * 2;
-        leaf.position.set(Math.cos(a) * 0.16, 0.62 + i * 0.11, Math.sin(a) * 0.16);
-        leaf.rotation.set(0.28 * Math.sin(a), a, 0.28 * Math.cos(a));
-        leaf.castShadow = true;
-        clampPlantMeshToBounds(leaf, x, z, r, r, r, bounds);
-        g.add(leaf);
+
+      const soil = new THREE.Mesh(new THREE.CylinderGeometry(0.195, 0.19, 0.022, 16), materials.plantSoil);
+      soil.position.set(0, 0.47, 0);
+      clampPlantMeshToBounds(soil, x, z, 0.195, 0.011, 0.195, bounds);
+      g.add(soil);
+
+      const frondOuter = createArchedBotanicalLeafGeometry(0.42, 0.12, 0.22, 0.11, 0.92, 6);
+      const frondInner = createArchedBotanicalLeafGeometry(0.36, 0.10, 0.28, 0.07, 1.06, 6);
+      for (let i = 0; i < 8; i++) {
+        const yaw = (i / 8) * Math.PI * 2 + 0.25;
+        const stemH = 0.22 + (i % 2) * 0.08;
+        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.011, stemH, 6), materials.plantSoil);
+        stem.position.set(Math.sin(yaw) * 0.03, 0.47 + stemH * 0.5, Math.cos(yaw) * 0.03);
+        clampPlantMeshToBounds(stem, x, z, 0.012, stemH * 0.5, 0.012, bounds);
+        g.add(stem);
+        addBotanicalFrond(g, x, z, Math.sin(yaw) * 0.035, 0.47 + stemH * 0.85, Math.cos(yaw) * 0.035, yaw, 0.26 + (i % 2) * 0.18, i % 2 === 0 ? frondOuter : frondInner, bounds);
       }
       g.position.set(x, 0.40, z);
       houseGroup.add(g);
@@ -11639,6 +12115,36 @@
       clearcoatRoughness: 0.48,
       envMapIntensity: 0.50
     });
+
+    // Parede paginada do fundo da garagem (par_10, x = 6.36..10.60 m) com exatamente o mesmo Travertino e paginação da Sala + sanca LED
+    const garageTravUvScaleX = 4.24 / 3.12;
+    const garageTravUvScaleY = 2.99 / 4.48;
+    const garageTravGeom = new THREE.BoxGeometry(4.24, 2.99, 0.026);
+    garageTravGeom.userData = { uvScaleX: garageTravUvScaleX, uvScaleY: garageTravUvScaleY };
+    if (garageTravGeom.attributes && garageTravGeom.attributes.uv) {
+      const travUv = garageTravGeom.attributes.uv;
+      const vertCount = travUv.count || 24;
+      for (let i = 0; i < vertCount; i++) {
+        if (typeof travUv.setXY === 'function' && typeof travUv.getX === 'function' && typeof travUv.getY === 'function') {
+          travUv.setXY(i, travUv.getX(i) * garageTravUvScaleX, travUv.getY(i) * garageTravUvScaleY);
+        } else if (travUv.array) {
+          travUv.array[i * 2] *= garageTravUvScaleX;
+          travUv.array[i * 2 + 1] *= garageTravUvScaleY;
+        }
+      }
+      travUv.needsUpdate = true;
+    }
+    const garageBackTravertine = new THREE.Mesh(garageTravGeom, materials.travertine);
+    garageBackTravertine.position.set(8.48, 0.40 + 1.495, 7.185);
+    garageBackTravertine.receiveShadow = true;
+    garageBackTravertine.castShadow = false;
+    garageBackTravertine.userData.facadeRole = 'garage_back_travertine_panel';
+    houseGroup.add(garageBackTravertine);
+
+    const garageBackLedCove = new THREE.Mesh(new THREE.BoxGeometry(4.16, 0.022, 0.03), materials.ledStripWarm);
+    garageBackLedCove.position.set(8.48, 0.40 + 2.975, 7.155);
+    garageBackLedCove.userData.facadeRole = 'garage_back_led_cove';
+    houseGroup.add(garageBackLedCove);
     materials.amberGlass = new PhysMat({
       color: 0x92400e,
       transparent: true,
@@ -11703,7 +12209,8 @@
       const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
       m.position.set(x, y, z);
       if (ry) m.rotation.y = ry;
-      const major = Math.max(w, h, d) >= 0.35 && mat !== materials.ledStripWarm && mat !== materials.sheerCurtain;
+      const nonShadowMat = mat === materials.ledStripWarm || mat === materials.sheerCurtain || mat === materials.glass || mat === materials.smokedGlass || mat === materials.amberGlass;
+      const major = Math.max(w, h, d) >= 0.35 && !nonShadowMat;
       m.castShadow = major;
       m.receiveShadow = major;
       parent.add(m);
@@ -11715,7 +12222,8 @@
       m.position.set(x, y, z);
       if (rx) m.rotation.x = rx;
       if (rz) m.rotation.z = rz;
-      const major = Math.max(rt * 2, rb * 2, h) >= 0.35 && mat !== materials.ledStripWarm && mat !== materials.sheerCurtain;
+      const nonShadowMat = mat === materials.ledStripWarm || mat === materials.sheerCurtain || mat === materials.glass || mat === materials.smokedGlass || mat === materials.amberGlass;
+      const major = Math.max(rt * 2, rb * 2, h) >= 0.35 && !nonShadowMat;
       m.castShadow = major;
       m.receiveShadow = major;
       parent.add(m);
@@ -11725,19 +12233,30 @@
     function addConfinedDecorPlant(parent, px, py, pz, potR, potH, leafSpread, leafH, potMat, bounds) {
       const pg = new THREE.Group();
       pg.position.set(px, py, pz);
-      const pot = new THREE.Mesh(new THREE.CylinderGeometry(potR, potR * 0.82, potH, 16), potMat);
+      const pot = new THREE.Mesh(new THREE.CylinderGeometry(potR, potR * 0.78, potH, 18), potMat);
       pot.position.set(0, potH / 2, 0);
       clampPlantMeshToBounds(pot, px, pz, potR, potH / 2, potR, bounds);
       pg.add(pot);
-      for (let i = 0; i < 5; i++) {
-        const a = (i / 5) * Math.PI * 2 + 0.3;
-        const lr = leafSpread * 0.55;
-        const leaf = new THREE.Mesh(new THREE.SphereGeometry(lr, 8, 6), materials.plantGreen);
-        leaf.scale.set(0.85, 0.24, 1.25);
-        leaf.position.set(Math.cos(a) * leafSpread * 0.36, potH + leafH * (0.35 + (i % 2) * 0.25), Math.sin(a) * leafSpread * 0.36);
-        leaf.rotation.set(0.32 * Math.sin(a), a, 0.26 * Math.cos(a));
-        clampPlantMeshToBounds(leaf, px, pz, lr, lr, lr, bounds);
-        pg.add(leaf);
+
+      const soil = new THREE.Mesh(new THREE.CylinderGeometry(potR * 0.90, potR * 0.88, Math.max(0.008, potH * 0.10), 14), materials.plantSoil);
+      soil.position.set(0, potH * 0.92, 0);
+      clampPlantMeshToBounds(soil, px, pz, potR * 0.90, potH * 0.05, potR * 0.90, bounds);
+      pg.add(soil);
+
+      const frondA = createArchedBotanicalLeafGeometry(leafSpread * 0.92, leafSpread * 0.36, leafH * 0.58, leafH * 0.24, 0.94, 5);
+      const frondB = createArchedBotanicalLeafGeometry(leafSpread * 0.76, leafSpread * 0.30, leafH * 0.72, leafH * 0.14, 1.08, 5);
+      for (let i = 0; i < 7; i++) {
+        const yaw = (i / 7) * Math.PI * 2 + 0.35;
+        addBotanicalFrond(
+          pg, px, pz,
+          Math.sin(yaw) * potR * 0.18,
+          potH * 0.94,
+          Math.cos(yaw) * potR * 0.18,
+          yaw,
+          0.32 + (i % 2) * 0.24,
+          i % 2 === 0 ? frondA : frondB,
+          bounds
+        );
       }
       parent.add(pg);
       return pg;
@@ -12347,7 +12866,8 @@
       const c = Math.cos(rotY), s = Math.sin(rotY);
       m.position.set(cx + lx * c + lz * s, ly, cz - lx * s + lz * c);
       m.rotation.y = rotY;
-      const major = Math.max(w, h, d) >= 0.35 && mat !== materials.ledStripWarm;
+      const nonShadowMat = mat === materials.ledStripWarm || mat === materials.sheerCurtain || mat === materials.glass || mat === materials.smokedGlass || mat === materials.amberGlass;
+      const major = Math.max(w, h, d) >= 0.35 && !nonShadowMat;
       m.castShadow = major;
       m.receiveShadow = major;
       parent.add(m);
@@ -12423,27 +12943,10 @@
         // Saboneteira de vidro âmbar com válvula pump preta à esquerda da cuba
         addLocalCyl(parent, cx, cz, facingRotY, -width * 0.34, y0 + 0.945, -depth * 0.12, 0.036, 0.038, 0.13, 16, materials.amberGlass);
         addLocalCyl(parent, cx, cz, facingRotY, -width * 0.34, y0 + 1.025, -depth * 0.12, 0.012, 0.014, 0.035, 12, materials.frameBlack);
-        // Vaso cerâmico + folha de costela-de-adão à direita da cuba (100% confinado na bancada via clampPlantMeshToBounds!)
+        // Vaso cerâmico + folhagem botânica escultural à direita da cuba (100% confinado na bancada via clampPlantMeshToBounds!)
         const lavPlantBounds = { xMin: cx - depth * 0.42, xMax: cx + depth * 0.38, zMin: cz - width * 0.44, zMax: cz - width * 0.14 };
         const pX = cx + depth * 0.10, pZ = cz - width * 0.31;
-        const mGrp = new THREE.Group();
-        mGrp.position.set(pX, y0 + 0.88, pZ);
-        const mPot = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.048, 0.09, 16), materials.ceramicPot);
-        mPot.position.set(0, 0.045, 0);
-        clampPlantMeshToBounds(mPot, pX, pZ, 0.048, 0.045, 0.048, lavPlantBounds);
-        mGrp.add(mPot);
-        const mStem = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.006, 0.14, 8), materials.plantGreen);
-        mStem.position.set(-0.01, 0.13, 0.01);
-        mStem.rotation.z = 0.18;
-        clampPlantMeshToBounds(mStem, pX, pZ, 0.006, 0.07, 0.006, lavPlantBounds);
-        mGrp.add(mStem);
-        const mLeaf = new THREE.Mesh(new THREE.SphereGeometry(0.068, 12, 8), materials.plantGreen);
-        mLeaf.scale.set(0.22, 1.05, 0.85);
-        mLeaf.position.set(-0.025, 0.21, 0.02);
-        mLeaf.rotation.set(0.15, 0.25, 0.32);
-        clampPlantMeshToBounds(mLeaf, pX, pZ, 0.068, 0.068, 0.068, lavPlantBounds);
-        mGrp.add(mLeaf);
-        parent.add(mGrp);
+        addConfinedDecorPlant(parent, pX, y0 + 0.88, pZ, 0.044, 0.09, 0.11, 0.12, materials.ceramicPot, lavPlantBounds);
       } else {
         // Banhos das suítes: gabinete suspenso em madeira Freijó com portas/gavetas ripadas + fita de LED inferior
         const cabH = 0.40;
@@ -12491,47 +12994,66 @@
       function addTropicalCluster(tx, tz, scale = 1.0, tallPalm = false, outwardAngle = 0, bounds = null) {
         const plant = new THREE.Group();
         plant.position.set(tx, 0.36, tz);
-        // Folhagens tropicais ricas direcionadas para fora da parede (100% confinadas por clampPlantMeshToBounds!)
-        const leafCount = tallPalm ? 10 : 8;
+        // Canteiro de seixos e substrato na base
+        const baseMound = new THREE.Mesh(new THREE.CylinderGeometry(0.16 * scale, 0.20 * scale, 0.04 * scale, 12), materials.plantSoil);
+        baseMound.position.set(0, 0.02 * scale, 0);
+        clampPlantMeshToBounds(baseMound, tx, tz, 0.20 * scale, 0.02 * scale, 0.20 * scale, bounds);
+        plant.add(baseMound);
+
+        // Folhagens tropicais esculturais em V-fold (Strelitzias / Filodendros, 100% confinadas por clampPlantMeshToBounds!)
+        const bushGeomOuter = createArchedBotanicalLeafGeometry(0.40 * scale, 0.13 * scale, 0.20 * scale, 0.11 * scale, 0.90, 6);
+        const bushGeomInner = createArchedBotanicalLeafGeometry(0.34 * scale, 0.11 * scale, 0.25 * scale, 0.07 * scale, 1.05, 5);
+        const leafCount = tallPalm ? 9 : 8;
         for (let i = 0; i < leafCount; i++) {
           const t = leafCount > 1 ? (i / (leafCount - 1)) - 0.5 : 0;
-          const a = outwardAngle + t * Math.PI * 0.82;
-          const hStem = (0.38 + (i % 3) * 0.21) * scale;
-          const stemR = 0.015 * scale;
-          const stem = addCylPart(plant, 0.012 * scale, stemR, hStem, 6, materials.plantGreen, Math.cos(a) * 0.06 * scale, hStem / 2, Math.sin(a) * 0.06 * scale);
-          clampPlantMeshToBounds(stem, tx, tz, stemR, hStem / 2, stemR, bounds);
-
-          const r = 0.21 * scale;
-          const blade = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), materials.plantGreen);
-          blade.scale.set(0.78, 0.14, 1.28);
-          blade.position.set(Math.cos(a) * 0.15 * scale, hStem + 0.06 * scale, Math.sin(a) * 0.15 * scale);
-          blade.rotation.set(0.34 * Math.sin(a), -a + Math.PI / 2, 0.24 * Math.cos(a));
-          blade.castShadow = true;
-          clampPlantMeshToBounds(blade, tx, tz, r, r, r, bounds);
-          plant.add(blade);
+          // Converter outwardAngle (convenção cos(a)=dx, sin(a)=dz) para yaw Three.js (sin(yaw)=dx, cos(yaw)=dz -> yaw = PI/2 - a)
+          const a = outwardAngle + t * Math.PI * 0.86;
+          const yaw = Math.PI * 0.5 - a;
+          const hStem = (0.18 + (i % 3) * 0.11) * scale;
+          const stemR = 0.011 * scale;
+          const stem = addCylPart(plant, 0.008 * scale, stemR, hStem, 6, materials.plantSoil, Math.cos(a) * 0.04 * scale, hStem * 0.5, Math.sin(a) * 0.04 * scale);
+          clampPlantMeshToBounds(stem, tx, tz, stemR, hStem * 0.5, stemR, bounds);
+          addBotanicalFrond(
+            plant, tx, tz,
+            Math.cos(a) * 0.045 * scale,
+            hStem * 0.88,
+            Math.sin(a) * 0.045 * scale,
+            yaw,
+            0.22 + (i % 3) * 0.14,
+            i % 2 === 0 ? bushGeomOuter : bushGeomInner,
+            bounds
+          );
         }
         if (tallPalm) {
-          const trunkR = 0.055 * scale, trunkH = 1.48 * scale;
-          const trunk = addCylPart(plant, 0.04 * scale, trunkR, trunkH, 10, materials.ceramicPot, 0, trunkH / 2, 0);
-          clampPlantMeshToBounds(trunk, tx, tz, trunkR, trunkH / 2, trunkR, bounds);
-          for (let f = 0; f < 7; f++) {
-            const ft = (f / 6) - 0.5;
-            const fa = outwardAngle + ft * Math.PI * 0.84;
-            const fw = 0.12 * scale, fh = 0.02 * scale, fd = 0.58 * scale;
-            const frond = new THREE.Mesh(new THREE.BoxGeometry(fw, fh, fd), materials.plantGreen);
-            frond.position.set(Math.cos(fa) * 0.18 * scale, 1.44 * scale, Math.sin(fa) * 0.18 * scale);
-            frond.rotation.set(0.32 * Math.sin(fa), -fa + Math.PI / 2, 0.24 * Math.cos(fa));
-            frond.castShadow = true;
-            clampPlantMeshToBounds(frond, tx, tz, fw / 2, fh / 2, fd / 2, bounds);
-            plant.add(frond);
+          // Palmeira Areca / Ravenala multi-haste esbelta com coroa arqueada realista
+          for (const [ox, oz, th, tilt] of [[0, 0, 1.46, 0], [-0.045, 0.035, 1.18, 0.05], [0.045, -0.035, 1.02, -0.05]]) {
+            const trunkR = 0.036 * scale, trunkH = th * scale;
+            const trunk = addCylPart(plant, 0.024 * scale, trunkR, trunkH, 10, materials.ceramicPot, ox * scale, trunkH * 0.5, oz * scale, 0, tilt);
+            clampPlantMeshToBounds(trunk, tx, tz, trunkR + 0.03, trunkH * 0.5, trunkR + 0.03, bounds);
+          }
+          const palmFrondGeom = createArchedBotanicalLeafGeometry(0.52 * scale, 0.15 * scale, 0.18 * scale, 0.18 * scale, 1.02, 7);
+          for (let f = 0; f < 8; f++) {
+            const ft = (f / 7) - 0.5;
+            const fa = outwardAngle + ft * Math.PI * 0.92;
+            const yaw = Math.PI * 0.5 - fa;
+            addBotanicalFrond(
+              plant, tx, tz,
+              Math.cos(fa) * 0.04 * scale,
+              (1.36 - (f % 2) * 0.12) * scale,
+              Math.sin(fa) * 0.04 * scale,
+              yaw,
+              0.18 + (f % 2) * 0.16,
+              palmFrondGeom,
+              bounds
+            );
           }
         }
         g.add(plant);
       }
 
-      // Canteiro tropical oeste da piscina: inicia em z >= 15,82 m (>= 0,80 m livre diante de porta_vidro_cozinha_quintal!) e limitado à face leste de par_22 (x >= 6,38 m)
-      const POOL_WEST_BOUNDS = { xMin: 6.38, xMax: 6.76, zMin: 15.82, zMax: 19.96 };
-      for (const pz of [16.00, 16.62, 17.24, 17.86, 18.50, 19.15]) {
+      // Canteiro tropical oeste da piscina: inicia em z >= 17,58 m (deixando o deck oeste z = 15,10..17,55 livre para o chuveirão na par_22!) e limitado à face leste de par_22 (x >= 6,38 m)
+      const POOL_WEST_BOUNDS = { xMin: 6.38, xMax: 6.76, zMin: 17.58, zMax: 19.96 };
+      for (const pz of [17.86, 18.50, 19.15]) {
         addTropicalCluster(6.50, pz, 0.90, false, 0, POOL_WEST_BOUNDS);
       }
       // Canteiro tropical sul da piscina: limitado à face norte de par_36 (z <= 19,96 m — zero invasão na Suíte Master!)
@@ -12563,13 +13085,47 @@
         addCylPart(g, 0.085, 0.085, 0.003, 16, materials.lampBulb, 9.88, deckY + 0.003, sz);
       }
 
-      // Painel ripado de madeira + Ducha externa cromada + 4 arandelas pretas no muro leste (par_35)
-      addBoxPart(g, 0.05, 2.18, 0.92, materials.woodSlats, 12.81, deckY + 1.09, 21.30);
-      addBoxPart(g, 0.02, 2.12, 0.025, materials.ledStripWarm, 12.79, deckY + 1.09, 20.84);
-      addBoxPart(g, 0.36, 0.025, 0.025, materials.chrome, 12.63, deckY + 2.04, 21.30);
-      addCylPart(g, 0.12, 0.12, 0.018, 20, materials.chrome, 12.48, deckY + 2.02, 21.30);
-      addCylPart(g, 0.025, 0.025, 0.065, 12, materials.chrome, 12.78, deckY + 1.10, 21.30, 0, Math.PI / 2);
+      // Chuveirão externo na face leste da parede par_22 (x = 6,348 m, z = 15,73..16,59 m) + ralo linear inox no deck
+      const showerGroup = new THREE.Group();
+      showerGroup.userData.furnitureRole = 'chuveirao_piscina_par22';
 
+      const showerUvScaleX = 0.86 / 2.22;
+      const showerPanelGeom = new THREE.BoxGeometry(0.042, 2.24, 0.86);
+      showerPanelGeom.userData = { uvScaleX: showerUvScaleX };
+      if (showerPanelGeom.attributes && showerPanelGeom.attributes.uv) {
+        const sUv = showerPanelGeom.attributes.uv;
+        for (let i = 0; i < 8; i++) {
+          if (typeof sUv.setX === 'function' && typeof sUv.getX === 'function') {
+            sUv.setX(i, sUv.getX(i) * showerUvScaleX);
+          } else if (sUv.array) {
+            sUv.array[i * 2] *= showerUvScaleX;
+          }
+        }
+        sUv.needsUpdate = true;
+      }
+      const showerPanel = new THREE.Mesh(showerPanelGeom, materials.woodSlats);
+      showerPanel.position.set(6.372, deckY + 1.12, 16.16);
+      showerPanel.castShadow = true;
+      showerPanel.receiveShadow = true;
+      showerGroup.add(showerPanel);
+
+      addBoxPart(showerGroup, 0.018, 2.18, 0.024, materials.ledStripWarm, 6.358, deckY + 1.12, 15.725);
+      addBoxPart(showerGroup, 0.018, 2.18, 0.024, materials.ledStripWarm, 6.358, deckY + 1.12, 16.595);
+
+      addBoxPart(showerGroup, 0.36, 0.026, 0.026, materials.chrome, 6.56, deckY + 2.08, 16.16);
+      addCylPart(showerGroup, 0.034, 0.034, 0.014, 16, materials.chrome, 6.40, deckY + 2.08, 16.16, 0, Math.PI / 2);
+
+      addCylPart(showerGroup, 0.12, 0.12, 0.018, 24, materials.chrome, 6.72, deckY + 2.055, 16.16);
+      addCylPart(showerGroup, 0.108, 0.108, 0.006, 24, materials.darkAppliance, 6.72, deckY + 2.044, 16.16);
+
+      addCylPart(showerGroup, 0.030, 0.030, 0.048, 16, materials.chrome, 6.412, deckY + 1.10, 16.16, 0, Math.PI / 2);
+      addBoxPart(showerGroup, 0.016, 0.068, 0.014, materials.chrome, 6.434, deckY + 1.08, 16.16);
+
+      addBoxPart(showerGroup, 0.13, 0.008, 0.76, materials.stainless, 6.68, deckY + 0.004, 16.16);
+      addBoxPart(showerGroup, 0.07, 0.009, 0.70, materials.darkAppliance, 6.68, deckY + 0.0045, 16.16);
+      g.add(showerGroup);
+
+      // 4 arandelas pretas no muro leste (par_35)
       for (const wz of [16.40, 18.10, 19.80, 22.60]) {
         addBoxPart(g, 0.07, 0.16, 0.09, materials.frameBlack, 12.81, deckY + 1.55, wz);
         addBoxPart(g, 0.05, 0.02, 0.07, materials.ledStripWarm, 12.80, deckY + 1.64, wz);
@@ -12696,10 +13252,307 @@
       const cZ = 9.38; // encostado na face sul da par_09 (z = 9.10)
       const cabH = 2.72;
 
-      function addCrystalStemware(parent, gx, gy, gz) {
-        addCylPart(parent, 0.024, 0.026, 0.005, 12, materials.glass, gx, gy + 0.003, gz);
-        addCylPart(parent, 0.0035, 0.0035, 0.075, 8, materials.glass, gx, gy + 0.042, gz);
-        addCylPart(parent, 0.026, 0.012, 0.075, 14, materials.glass, gx, gy + 0.115, gz);
+      // Geometrias 3D ocas de revolução (BufferGeometry pura compatível com WebGL e node:vm)
+      function createRevolvedBufferGeometry(profile, segs = 28) {
+        const pLen = profile.length;
+        const positions = [];
+        const normals = [];
+        const uvs = [];
+        const indices = [];
+
+        let maxR = 0;
+        let minY = Infinity;
+        let maxY = -Infinity;
+        const arcDist = [0];
+        for (let j = 0; j < pLen; j++) {
+          const r = profile[j][0];
+          const y = profile[j][1];
+          if (r > maxR) maxR = r;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+          if (j > 0) {
+            const dr = r - profile[j - 1][0];
+            const dy = y - profile[j - 1][1];
+            arcDist.push(arcDist[j - 1] + Math.hypot(dr, dy));
+          }
+        }
+        const totalArc = arcDist[pLen - 1] || 1;
+
+        const profNormals = [];
+        for (let j = 0; j < pLen; j++) {
+          let nr = 0;
+          let ny = 0;
+          if (j > 0) {
+            const dr = profile[j][0] - profile[j - 1][0];
+            const dy = profile[j][1] - profile[j - 1][1];
+            const len = Math.hypot(dr, dy) || 1;
+            nr += dy / len;
+            ny += -dr / len;
+          }
+          if (j < pLen - 1) {
+            const dr = profile[j + 1][0] - profile[j][0];
+            const dy = profile[j + 1][1] - profile[j][1];
+            const len = Math.hypot(dr, dy) || 1;
+            nr += dy / len;
+            ny += -dr / len;
+          }
+          if (profile[j][0] <= 1e-6) {
+            profNormals.push([0, ny >= 0 ? 1 : -1]);
+          } else {
+            const nLen = Math.hypot(nr, ny) || 1;
+            profNormals.push([nr / nLen, ny / nLen]);
+          }
+        }
+
+        for (let i = 0; i <= segs; i++) {
+          const u = i / segs;
+          const theta = u * Math.PI * 2;
+          const cosT = Math.cos(theta);
+          const sinT = Math.sin(theta);
+          for (let j = 0; j < pLen; j++) {
+            const r = profile[j][0];
+            const h = profile[j][1];
+            const [nr, ny] = profNormals[j];
+            positions.push(r * cosT, h, r * sinT);
+            normals.push(nr * cosT, ny, nr * sinT);
+            uvs.push(u, arcDist[j] / totalArc);
+          }
+        }
+
+        for (let i = 0; i < segs; i++) {
+          const row0 = i * pLen;
+          const row1 = (i + 1) * pLen;
+          for (let j = 0; j < pLen - 1; j++) {
+            const a = row0 + j;
+            const b = row0 + j + 1;
+            const c = row1 + j;
+            const d = row1 + j + 1;
+            indices.push(a, b, d, a, d, c);
+          }
+        }
+
+        const geom = new THREE.BufferGeometry();
+        geom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        geom.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+        geom.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+        geom.setIndex(indices);
+        geom.computeVertexNormals();
+        geom.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+        geom.hx = maxR;
+        geom.hy = (maxY - minY) / 2;
+        geom.hz = maxR;
+        geom.userData = { revolvedVertexCount: positions.length / 3 };
+        return geom;
+      }
+
+      // Materiais PBR de louçaria fina e cristal lapidado
+      const finePorcelainMat = new PhysMat({
+        color: 0xf8f4ec,
+        roughness: 0.15,
+        metalness: 0.02,
+        clearcoat: 0.72,
+        clearcoatRoughness: 0.12,
+        envMapIntensity: 0.65,
+        side: THREE.DoubleSide
+      });
+      const fineCrystalMat = new PhysMat({
+        color: 0xf6fbff,
+        transparent: true,
+        opacity: 0.44,
+        depthWrite: false,
+        roughness: 0.02,
+        metalness: 0.12,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.03,
+        envMapIntensity: 1.35,
+        emissive: 0xdbeafe,
+        emissiveIntensity: 0.08,
+        side: THREE.DoubleSide
+      });
+      const crystalRimMat = new PhysMat({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.72,
+        depthWrite: false,
+        roughness: 0.04,
+        metalness: 0.22,
+        emissive: 0xfef3c7,
+        emissiveIntensity: 0.14,
+        side: THREE.DoubleSide
+      });
+      const rubyWineMat = new PhysMat({
+        color: 0x6b101e,
+        transparent: true,
+        opacity: 0.88,
+        depthWrite: false,
+        roughness: 0.06,
+        clearcoat: 0.92
+      });
+
+      // Malhas ocas compartilhadas de porcelana e cristal
+      const dinnerPlateGeom = createRevolvedBufferGeometry([
+        [0, 0.002], [0.074, 0.002], [0.078, 0.0], [0.084, 0.0], [0.088, 0.004],
+        [0.116, 0.015], [0.135, 0.024], [0.135, 0.026], [0.131, 0.026],
+        [0.110, 0.017], [0.080, 0.0065], [0, 0.0055]
+      ]);
+      const plateGoldRimGeom = createRevolvedBufferGeometry([
+        [0.1305, 0.0252], [0.1352, 0.0238], [0.1356, 0.0252],
+        [0.1352, 0.0265], [0.1305, 0.0265], [0.1305, 0.0252]
+      ]);
+      const dessertPlateGeom = createRevolvedBufferGeometry([
+        [0, 0.0018], [0.056, 0.0018], [0.060, 0.0], [0.065, 0.0], [0.069, 0.0035],
+        [0.088, 0.012], [0.1025, 0.0195], [0.1025, 0.021], [0.099, 0.021],
+        [0.066, 0.006], [0, 0.005]
+      ]);
+      const soupBowlGeom = createRevolvedBufferGeometry([
+        [0, 0.002], [0.036, 0.002], [0.039, 0.0], [0.044, 0.0], [0.058, 0.016],
+        [0.074, 0.040], [0.0825, 0.066], [0.0825, 0.068], [0.079, 0.068],
+        [0.070, 0.041], [0.053, 0.018], [0, 0.006]
+      ]);
+      const tureenBodyGeom = createRevolvedBufferGeometry([
+        [0, 0.003], [0.052, 0.003], [0.058, 0.0], [0.064, 0.0], [0.058, 0.016],
+        [0.086, 0.038], [0.105, 0.072], [0.099, 0.106], [0.099, 0.110],
+        [0.094, 0.110], [0.099, 0.072], [0.078, 0.038], [0, 0.014]
+      ]);
+      const tureenLidGeom = createRevolvedBufferGeometry([
+        [0, 0.042], [0.022, 0.041], [0.056, 0.033], [0.088, 0.016], [0.101, 0.004],
+        [0.101, 0.0], [0.095, 0.0], [0.082, 0.012], [0.048, 0.028], [0, 0.036]
+      ]);
+      const tureenFinialGeom = createRevolvedBufferGeometry([
+        [0, 0.0], [0.014, 0.0], [0.007, 0.006], [0.016, 0.016],
+        [0.013, 0.024], [0.005, 0.026], [0, 0.026], [0, 0.0]
+      ]);
+      const bordeauxGlassGeom = createRevolvedBufferGeometry([
+        [0, 0.0], [0.038, 0.0], [0.038, 0.0025], [0.010, 0.006], [0.0032, 0.014],
+        [0.0028, 0.055], [0.0034, 0.096], [0.018, 0.106], [0.039, 0.128],
+        [0.044, 0.158], [0.038, 0.213], [0.0368, 0.215], [0.0422, 0.158],
+        [0.0365, 0.129], [0, 0.104]
+      ]);
+      const champagneFluteGeom = createRevolvedBufferGeometry([
+        [0, 0.0], [0.032, 0.0], [0.032, 0.0024], [0.009, 0.006], [0.0026, 0.015],
+        [0.0024, 0.092], [0.008, 0.104], [0.022, 0.132], [0.025, 0.175],
+        [0.0215, 0.233], [0.0204, 0.235], [0.0235, 0.175], [0.0195, 0.133], [0, 0.107]
+      ]);
+      const whiskyTumblerGeom = createRevolvedBufferGeometry([
+        [0, 0.0], [0.035, 0.0], [0.0365, 0.016], [0.0372, 0.052], [0.038, 0.090],
+        [0.038, 0.092], [0.0358, 0.092], [0.0345, 0.020], [0.028, 0.016], [0, 0.015]
+      ]);
+      const decanterGeom = createRevolvedBufferGeometry([
+        [0, 0.003], [0.058, 0.0], [0.082, 0.014], [0.095, 0.042], [0.088, 0.076],
+        [0.054, 0.115], [0.026, 0.155], [0.022, 0.198], [0.026, 0.232],
+        [0.034, 0.243], [0.032, 0.245], [0.023, 0.231], [0.0195, 0.198],
+        [0.049, 0.114], [0.089, 0.042], [0, 0.010]
+      ]);
+      const decanterStopperGeom = createRevolvedBufferGeometry([
+        [0, 0.228], [0.015, 0.230], [0.018, 0.244], [0.013, 0.250], [0.024, 0.262],
+        [0.025, 0.270], [0.018, 0.280], [0.006, 0.284], [0, 0.285]
+      ]);
+      const decanterWineFillGeom = createRevolvedBufferGeometry([
+        [0, 0.012], [0.054, 0.012], [0.080, 0.026], [0.088, 0.046],
+        [0.083, 0.068], [0.076, 0.074], [0.036, 0.0725], [0, 0.0725]
+      ]);
+      const gobletWineFillGeom = createRevolvedBufferGeometry([
+        [0, 0.108], [0.016, 0.110], [0.034, 0.128], [0.0395, 0.148],
+        [0.0385, 0.151], [0.018, 0.150], [0, 0.150]
+      ]);
+      const bordeauxRimGeom = createRevolvedBufferGeometry([
+        [0.0366, 0.2135], [0.0384, 0.2130], [0.0384, 0.2155],
+        [0.0366, 0.2155], [0.0366, 0.2135]
+      ]);
+      const fluteRimGeom = createRevolvedBufferGeometry([
+        [0.0202, 0.2332], [0.0218, 0.2328], [0.0218, 0.2354],
+        [0.0202, 0.2354], [0.0202, 0.2332]
+      ]);
+
+      function addRevolvedMesh(parent, geom, mat, px, py, pz, role = '', renderOrd = 0, rx = 0) {
+        const m = new THREE.Mesh(geom, mat);
+        m.position.set(px, py, pz);
+        if (rx) m.rotation.x = rx;
+        if (role) m.userData.partRole = role;
+        if (renderOrd) m.renderOrder = renderOrd;
+        const isCrystal = mat === fineCrystalMat || mat === crystalRimMat || mat === rubyWineMat;
+        m.castShadow = false;
+        m.receiveShadow = !isCrystal;
+        parent.add(m);
+        return m;
+      }
+
+      function addPlateStack(parent, geom, count, px, baseY, pz, withGoldRim = false) {
+        const stepY = geom === dinnerPlateGeom ? 0.0115 : 0.0095;
+        for (let i = 0; i < count; i++) {
+          const py = baseY + i * stepY;
+          addRevolvedMesh(parent, geom, finePorcelainMat, px, py, pz, 'cristaleira_prato_porcelana');
+          if (withGoldRim && geom === dinnerPlateGeom) {
+            addRevolvedMesh(parent, plateGoldRimGeom, materials.goldBrass, px, py, pz, 'cristaleira_filete_ouro');
+          }
+        }
+      }
+
+      function addUprightDisplayPlate(parent, px, shelfTopY, pz) {
+        // Cavalete minimalista em serralheria preta fosca apoiando o prato decorativo inclinado
+        for (const sx of [-0.056, 0.056]) {
+          addBoxPart(parent, 0.008, 0.008, 0.105, materials.frameBlack, px + sx, shelfTopY + 0.004, pz + 0.012);
+          addBoxPart(parent, 0.008, 0.022, 0.008, materials.frameBlack, px + sx, shelfTopY + 0.014, pz + 0.060);
+          const rearPost = addBoxPart(parent, 0.008, 0.185, 0.008, materials.frameBlack, px + sx * 0.90, shelfTopY + 0.094, pz - 0.018);
+          rearPost.rotation.x = -0.25;
+        }
+        addBoxPart(parent, 0.104, 0.008, 0.008, materials.frameBlack, px, shelfTopY + 0.115, pz - 0.024);
+        addRevolvedMesh(parent, dinnerPlateGeom, finePorcelainMat, px, shelfTopY + 0.140, pz, 'cristaleira_prato_porcelana', 0, 1.32);
+        addRevolvedMesh(parent, plateGoldRimGeom, materials.goldBrass, px, shelfTopY + 0.140, pz, 'cristaleira_filete_ouro', 0, 1.32);
+      }
+
+      function addBowlStack(parent, count, px, baseY, pz) {
+        for (let i = 0; i < count; i++) {
+          addRevolvedMesh(parent, soupBowlGeom, finePorcelainMat, px, baseY + i * 0.026, pz, 'cristaleira_bowl_porcelana');
+        }
+      }
+
+      function addPorcelainTureen(parent, px, baseY, pz) {
+        addRevolvedMesh(parent, tureenBodyGeom, finePorcelainMat, px, baseY, pz, 'cristaleira_sopeira');
+        addRevolvedMesh(parent, tureenLidGeom, finePorcelainMat, px, baseY + 0.106, pz, 'cristaleira_sopeira_tampa');
+        addRevolvedMesh(parent, tureenFinialGeom, materials.goldBrass, px, baseY + 0.148, pz, 'cristaleira_sopeira_puxador');
+        for (const side of [-1, 1]) {
+          const ear = addBoxPart(parent, 0.026, 0.014, 0.046, finePorcelainMat, px + side * 0.108, baseY + 0.088, pz);
+          ear.userData.partRole = 'cristaleira_sopeira_alca';
+          const goldTrim = addBoxPart(parent, 0.028, 0.005, 0.048, materials.goldBrass, px + side * 0.109, baseY + 0.095, pz);
+          goldTrim.userData.partRole = 'cristaleira_sopeira_alca';
+        }
+      }
+
+      function addCrystalDecanterSet(parent, px, baseY, pz) {
+        addRevolvedMesh(parent, decanterGeom, fineCrystalMat, px, baseY, pz, 'cristaleira_decanter', 1);
+        addRevolvedMesh(parent, decanterWineFillGeom, rubyWineMat, px, baseY, pz, 'cristaleira_decanter_vinho', 1);
+        addRevolvedMesh(parent, decanterStopperGeom, fineCrystalMat, px, baseY, pz, 'cristaleira_decanter_tampa', 1);
+      }
+
+      function addCrystalStemware(parent, gx, gy, gz, isFlute = false, withWine = false) {
+        addRevolvedMesh(
+          parent,
+          isFlute ? champagneFluteGeom : bordeauxGlassGeom,
+          fineCrystalMat,
+          gx,
+          gy,
+          gz,
+          'cristaleira_taca_cristal',
+          1
+        );
+        addRevolvedMesh(
+          parent,
+          isFlute ? fluteRimGeom : bordeauxRimGeom,
+          crystalRimMat,
+          gx,
+          gy,
+          gz,
+          'cristaleira_borda_cristal',
+          1
+        );
+        if (withWine && !isFlute) {
+          addRevolvedMesh(parent, gobletWineFillGeom, rubyWineMat, gx, gy, gz, 'cristaleira_vinho_taca', 1);
+        }
+      }
+
+      function addCrystalTumbler(parent, gx, gy, gz) {
+        addRevolvedMesh(parent, whiskyTumblerGeom, fineCrystalMat, gx, gy, gz, 'cristaleira_copo_cristal', 1);
       }
 
       function addLuxuryBottle(parent, bx, by, bz, bodyMat) {
@@ -12722,28 +13575,113 @@
         // Fitas verticais de LED quente embutidas nas laterais
         addBoxPart(cristaleiraWallGroup, 0.015, cabH - 0.12, 0.02, materials.ledStripWarm, xStart + 0.04, y0 + cabH / 2, cZ + 0.14);
         addBoxPart(cristaleiraWallGroup, 0.015, cabH - 0.12, 0.02, materials.ledStripWarm, xEnd - 0.04, y0 + cabH / 2, cZ + 0.14);
-        // 4 Prateleiras internas com taças de cristal esculpidas, garrafas e bowls dourados
-        const itemOffsets = doors === 1 ? [-w * 0.24, w * 0.24] : [-w * 0.28, 0, w * 0.28];
+
+        // 4 Prateleiras internas em madeira Freijó
         for (const sy of [0.58, 1.12, 1.66, 2.18]) {
           addBoxPart(cristaleiraWallGroup, w - 0.06, 0.022, d - 0.06, materials.woodPortal, cx, y0 + sy, cZ);
-          itemOffsets.forEach((off, idx) => {
-            const gx = cx + off;
-            if (sy >= 1.6) {
-              addCrystalStemware(cristaleiraWallGroup, gx - 0.032, y0 + sy + 0.011, cZ + 0.03);
-              addCrystalStemware(cristaleiraWallGroup, gx + 0.032, y0 + sy + 0.011, cZ + 0.03);
-            } else if (idx === 1) {
-              addCylPart(cristaleiraWallGroup, 0.085, 0.045, 0.075, 16, materials.goldBrass, gx, y0 + sy + 0.048, cZ + 0.02);
-            } else {
-              addLuxuryBottle(cristaleiraWallGroup, gx, y0 + sy + 0.011, cZ, idx === 0 ? materials.darkAppliance : materials.amberGlass);
-            }
-          });
         }
-        // Portas altas em serralheria fina preta e vidro fumê translúcido (materials.smokedGlass)
+
+        // Acervo completo nos 5 níveis internos (base y0 + 0.042 + 4 prateleiras sy = 0.58, 1.12, 1.66, 2.18)
+        const baseY = y0 + 0.042;
+        const s1Y = y0 + 0.58 + 0.011;
+        const s2Y = y0 + 1.12 + 0.011;
+        const s3Y = y0 + 1.66 + 0.011;
+        const s4Y = y0 + 2.18 + 0.011;
+
+        if (doors === 1) {
+          // Torre Oeste (x = 7.18..7.98, 1 porta)
+          // Nível 0 (base): sopeira com tampa em porcelana + pilha de bowls
+          addPorcelainTureen(cristaleiraWallGroup, cx - 0.13, baseY, cZ);
+          addBowlStack(cristaleiraWallGroup, 2, cx + 0.17, baseY, cZ);
+
+          // Nível 1 (sy = 0.58): prato decorativo vertical em cavalete ao fundo + pilha de 5 pratos rasos + 3 copos Old Fashioned
+          addUprightDisplayPlate(cristaleiraWallGroup, cx + 0.14, s1Y, 9.26);
+          addPlateStack(cristaleiraWallGroup, dinnerPlateGeom, 5, cx - 0.18, s1Y, 9.40, true);
+          addCrystalTumbler(cristaleiraWallGroup, cx + 0.07, s1Y, 9.46);
+          addCrystalTumbler(cristaleiraWallGroup, cx + 0.17, s1Y, 9.48);
+          addCrystalTumbler(cristaleiraWallGroup, cx + 0.25, s1Y, 9.43);
+
+          // Nível 2 (sy = 1.12): prato decorativo vertical em cavalete ao fundo + pilha de 4 pratos de sobremesa + 3 bowls empilhados
+          addUprightDisplayPlate(cristaleiraWallGroup, cx - 0.16, s2Y, 9.26);
+          addPlateStack(cristaleiraWallGroup, dessertPlateGeom, 4, cx - 0.16, s2Y, 9.46, false);
+          addBowlStack(cristaleiraWallGroup, 3, cx + 0.17, s2Y, 9.39);
+
+          // Nível 3 (sy = 1.66): 5 taças Bordeaux escalonadas + decanter de cristal com vinho rubi
+          for (const gxOff of [-0.26, -0.15, -0.04]) {
+            addCrystalStemware(cristaleiraWallGroup, cx + gxOff, s3Y, 9.29, false, false);
+          }
+          for (const gxOff of [-0.205, -0.095]) {
+            addCrystalStemware(cristaleiraWallGroup, cx + gxOff, s3Y, 9.46, false, gxOff === -0.095);
+          }
+          addCrystalDecanterSet(cristaleiraWallGroup, cx + 0.17, s3Y, 9.38);
+
+          // Nível 4 (sy = 2.18): fileira dupla escalonada de 6 flutes de Champagne + garrafa reserva
+          for (const gxOff of [-0.25, -0.12, 0.01]) {
+            addCrystalStemware(cristaleiraWallGroup, cx + gxOff, s4Y, 9.29, true);
+          }
+          for (const gxOff of [-0.185, -0.055, 0.075]) {
+            addCrystalStemware(cristaleiraWallGroup, cx + gxOff, s4Y, 9.46, true);
+          }
+          addLuxuryBottle(cristaleiraWallGroup, cx + 0.23, s4Y, 9.36, materials.darkAppliance);
+        } else {
+          // Torre Leste (x = 10.02..11.18, 2 portas — vãos livres centrados em cx - 0.29 e cx + 0.29)
+          // Nível 0 (base): pilha de 5 pratos rasos no vão esquerdo + sopeira imperial com tampa e 2 garrafas no vão direito
+          addPlateStack(cristaleiraWallGroup, dinnerPlateGeom, 5, cx - 0.29, baseY, 9.39, true);
+          addPorcelainTureen(cristaleiraWallGroup, cx + 0.22, baseY, 9.38);
+          addLuxuryBottle(cristaleiraWallGroup, cx + 0.40, baseY, 9.31, materials.darkAppliance);
+          addLuxuryBottle(cristaleiraWallGroup, cx + 0.44, baseY, 9.44, materials.amberGlass);
+
+          // Nível 1 (sy = 0.58): 2 pratos decorativos em cavaletes nos eixos das portas + 2 pilhas de 3 bowls + pilha de 4 pratos de sobremesa
+          addUprightDisplayPlate(cristaleiraWallGroup, cx - 0.29, s1Y, 9.26);
+          addBowlStack(cristaleiraWallGroup, 3, cx - 0.37, s1Y, 9.46);
+          addBowlStack(cristaleiraWallGroup, 3, cx - 0.17, s1Y, 9.46);
+          addUprightDisplayPlate(cristaleiraWallGroup, cx + 0.29, s1Y, 9.26);
+          addPlateStack(cristaleiraWallGroup, dessertPlateGeom, 4, cx + 0.29, s1Y, 9.46, false);
+
+          // Nível 2 (sy = 1.12): prato decorativo + 6 pratos rasos filete ouro no vão esquerdo + sopeira e 5 pratos de sobremesa no vão direito
+          addUprightDisplayPlate(cristaleiraWallGroup, cx - 0.29, s2Y, 9.26);
+          addPlateStack(cristaleiraWallGroup, dinnerPlateGeom, 6, cx - 0.29, s2Y, 9.45, true);
+          addPorcelainTureen(cristaleiraWallGroup, cx + 0.19, s2Y, 9.34);
+          addPlateStack(cristaleiraWallGroup, dessertPlateGeom, 5, cx + 0.39, s2Y, 9.44, false);
+
+          // Nível 3 (sy = 1.66, altura dos olhos): 6 taças Bordeaux escalonadas à esquerda + decanter rubi e 5 flutes de Champagne à direita
+          for (const gxOff of [-0.42, -0.29, -0.16]) {
+            addCrystalStemware(cristaleiraWallGroup, cx + gxOff, s3Y, 9.29, false, false);
+          }
+          for (const gxOff of [-0.36, -0.23, -0.10]) {
+            addCrystalStemware(cristaleiraWallGroup, cx + gxOff, s3Y, 9.46, false, gxOff !== -0.23);
+          }
+          addCrystalDecanterSet(cristaleiraWallGroup, cx + 0.16, s3Y, 9.38);
+          for (const gxOff of [0.30, 0.42]) {
+            addCrystalStemware(cristaleiraWallGroup, cx + gxOff, s3Y, 9.29, true);
+          }
+          for (const gxOff of [0.27, 0.36, 0.45]) {
+            addCrystalStemware(cristaleiraWallGroup, cx + gxOff, s3Y, 9.46, true);
+          }
+
+          // Nível 4 (sy = 2.18): decanter rubi + 4 copos Old Fashioned + garrafas vintage à esquerda + 6 taças/flutes à direita
+          addCrystalDecanterSet(cristaleiraWallGroup, cx - 0.34, s4Y, 9.38);
+          for (const [txOff, tzPos] of [[-0.18, 9.31], [-0.09, 9.31], [-0.18, 9.46], [-0.09, 9.46]]) {
+            addCrystalTumbler(cristaleiraWallGroup, cx + txOff, s4Y, tzPos);
+          }
+          addLuxuryBottle(cristaleiraWallGroup, cx - 0.24, s4Y, 9.28, materials.amberGlass);
+          for (const gxOff of [0.13, 0.27, 0.41]) {
+            addCrystalStemware(cristaleiraWallGroup, cx + gxOff, s4Y, 9.29, false, false);
+          }
+          for (const gxOff of [0.18, 0.31, 0.43]) {
+            addCrystalStemware(cristaleiraWallGroup, cx + gxOff, s4Y, 9.46, true, false);
+          }
+          addLuxuryBottle(cristaleiraWallGroup, cx + 0.09, s4Y, 9.28, materials.darkAppliance);
+        }
+
+        // Portas altas em serralheria fina preta e vidro fumê translúcido (materials.smokedGlass com renderOrder = 2)
         const leafW = (w - 0.03) / doors;
         for (let i = 0; i < doors; i++) {
           const lx = xStart + 0.015 + (i + 0.5) * leafW;
           const fz = cZ + d / 2;
-          addBoxPart(cristaleiraWallGroup, leafW - 0.05, cabH - 0.08, 0.014, materials.smokedGlass, lx, y0 + cabH / 2, fz);
+          const glassDoorPane = addBoxPart(cristaleiraWallGroup, leafW - 0.05, cabH - 0.08, 0.014, materials.smokedGlass, lx, y0 + cabH / 2, fz);
+          glassDoorPane.renderOrder = 2;
+          glassDoorPane.userData.partRole = 'cristaleira_porta_vidro';
           addBoxPart(cristaleiraWallGroup, leafW - 0.008, 0.035, 0.028, materials.frameBlack, lx, y0 + 0.025, fz);
           addBoxPart(cristaleiraWallGroup, leafW - 0.008, 0.035, 0.028, materials.frameBlack, lx, y0 + cabH - 0.025, fz);
           addBoxPart(cristaleiraWallGroup, 0.03, cabH, 0.028, materials.frameBlack, lx - leafW / 2 + 0.015, y0 + cabH / 2, fz);
@@ -12769,7 +13707,9 @@
       // Adega climatizada iluminada com porta smokedGlass e garrafas horizontais
       addBoxPart(cristaleiraWallGroup, 0.62, 0.85, 0.55, materials.darkAppliance, 9.70, y0 + 0.43, 9.39);
       addBoxPart(cristaleiraWallGroup, 0.50, 0.015, 0.02, materials.ledStripWarm, 9.70, y0 + 0.81, 9.56);
-      addBoxPart(cristaleiraWallGroup, 0.54, 0.76, 0.02, materials.smokedGlass, 9.70, y0 + 0.43, 9.675);
+      const wineCoolerGlassPane = addBoxPart(cristaleiraWallGroup, 0.54, 0.76, 0.02, materials.smokedGlass, 9.70, y0 + 0.43, 9.675);
+      wineCoolerGlassPane.renderOrder = 2;
+      wineCoolerGlassPane.userData.partRole = 'cristaleira_porta_vidro';
       addBoxPart(cristaleiraWallGroup, 0.016, 0.42, 0.03, materials.stainless, 9.45, y0 + 0.46, 9.692);
       for (let wr = 0; wr < 4; wr++) {
         const wy = y0 + 0.18 + wr * 0.165;
@@ -12856,6 +13796,7 @@
           const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
           m.position.set(lx, ly, lz);
           if (role) m.userData.partRole = role;
+          if (mat === materials.smokedGlass) m.renderOrder = 2;
           const major = Math.max(w, h, d) >= 0.22 && mat !== materials.smokedGlass;
           m.castShadow = major;
           m.receiveShadow = major;
@@ -14228,23 +15169,6 @@
         addLocalBox(g, wxPos, wzPos, facingRotY, 0, y0 + 0.98, 0.026, 0.15, 0.08, 0.008, materials.darkAppliance);
       }
 
-      function addFreijoDividerWithShelves(dx, dz, depth, facingZSign) {
-        const h = 2.96;
-        const panel = addBoxPart(g, 0.036, h, depth, materials.woodPortal, dx, y0 + h / 2, dz);
-        panel.userData.partRole = 'banho_divisoria_freijo';
-        // 3 prateleiras abertas atravessando/abraçando o painel vertical (bho 01.jfif & BHO 02.jfif)
-        const shelfYs = [1.18, 1.50, 1.82];
-        shelfYs.forEach((sy, idx) => {
-          const sh = addBoxPart(g, 0.22, 0.026, depth + 0.02, materials.woodPortal, dx + 0.06, y0 + sy, dz);
-          sh.userData.partRole = 'banho_divisoria_prateleira';
-          // Frascos âmbar e bowls cerâmicos decorativos nas prateleiras
-          addCylPart(g, 0.026, 0.028, 0.12, 12, materials.leatherChair, dx + 0.09, y0 + sy + 0.075, dz - 0.08 * facingZSign);
-          if (idx < 2) {
-            addCylPart(g, 0.036, 0.028, 0.065, 14, idx === 0 ? materials.ceramicPot : materials.fendiLacquer, dx + 0.09, y0 + sy + 0.046, dz + 0.09 * facingZSign);
-          }
-        });
-      }
-
       function addBathroomStoneVanity(cx, cz, width, depth, facingRotY, stoneMat, doubleSink = false) {
         // Bancada esculpida em pedra com saia alta (0.18 m), frontão iluminado e gabinete suspenso inferior em Freijó
         const topY = y0 + 0.86;
@@ -14259,7 +15183,7 @@
           addLocalCyl(g, cx, cz, facingRotY, 0, topY + 0.16, -depth / 2 + 0.09, 0.012, 0.012, 0.18, 12, materials.frameBlack, Math.PI / 2, 0);
           addLocalCyl(g, cx, cz, facingRotY, 0.11, topY + 0.16, -depth / 2 + 0.04, 0.018, 0.018, 0.06, 12, materials.frameBlack, Math.PI / 2, 0);
         } else {
-          // Bancada dupla esculpida para o Banho Master (WC SUITE MASTER.jfif)
+          // Bancada com 2 cubas esculpidas para o Banho Master (WC SUITE MASTER.jfif)
           for (const sx of [-width * 0.44, 0, width * 0.44]) {
             addLocalBox(g, cx, cz, facingRotY, sx, topY - skirtH / 2, 0, width * 0.12, skirtH, depth, stoneMat);
           }
@@ -14320,7 +15244,6 @@
       addFloorToCeilingBlackShowerBox(2.55, 14.725, 1.34, Math.PI / 2, 1.78, 14.725, 0.07, 1.16);
       addDocolShowerAndHorizontalNiche(1.67, 15.16, Math.PI / 2, 1.67, 14.725, Math.PI / 2, 0.94, materials.darkGranite);
       addWallHungModernToilet(3.00, 15.38, Math.PI);
-      addFreijoDividerWithShelves(3.42, 15.14, 0.48, -1);
       addBathroomStoneVanity(4.00, 15.16, 0.96, 0.44, Math.PI, materials.darkGranite, false);
       addFullHeightMirrorWithLed(4.00, 15.38, 0.96, 1.28, 2.94, Math.PI);
       addVerticalTowelWarmerNiche(3.05, 14.065, 0, materials.wallWhite);
@@ -14329,7 +15252,6 @@
       addFloorToCeilingBlackShowerBox(2.55, 16.225, 1.34, Math.PI / 2, 1.78, 16.225, 0.07, 1.16);
       addDocolShowerAndHorizontalNiche(1.67, 15.79, Math.PI / 2, 1.67, 16.225, Math.PI / 2, 0.94, materials.darkGranite);
       addWallHungModernToilet(3.00, 15.57, 0);
-      addFreijoDividerWithShelves(3.42, 15.81, 0.48, 1);
       addBathroomStoneVanity(4.00, 15.79, 0.96, 0.44, 0, materials.darkGranite, false);
       addFullHeightMirrorWithLed(4.00, 15.57, 0.96, 1.28, 2.94, 0);
       addVerticalTowelWarmerNiche(3.05, 16.885, Math.PI, materials.wallWhite);
