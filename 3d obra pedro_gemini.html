@@ -10748,7 +10748,7 @@
       houseGroup.add(garageFloor);
     }
 
-    // PISO PRINCIPAL INTERNO (+0,40m) — divisão exata sem sobreposição: Porcelanato (Social), Porcelanato Cinza (Banhos) e Madeira Quente (Área Íntima)
+    // PISO PRINCIPAL INTERNO (+0,40m) — divisão exata sem sobreposição: Porcelanato 120x120 cm (Áreas Social e Íntima) e Porcelanato Cinza (Banhos)
     function addIndoorFloorBlock(floorId, x0, x1, z0, z1, material, floorZone, tileW = 2.40, tileD = 2.40) {
       const w = x1 - x0;
       const d = z1 - z0;
@@ -10780,12 +10780,12 @@
     const floorBanhos12 = addIndoorFloorBlock('floorBanhos12', 1.50, 4.625, 13.975, 16.975, materials.floorBathroomPorcelain, 'banho_porcelanato', 2.40, 2.40);
     const floorBanhoMaster = addIndoorFloorBlock('floorBanhoMaster', 1.50, 3.575, 20.075, 23.42, materials.floorBathroomPorcelain, 'banho_porcelanato', 2.40, 2.40);
 
-    // Área Íntima em Piso de Madeira Quente (Cumaru/Carvalho Mel 18x140 cm)
-    const floorIntimaSuite1 = addIndoorFloorBlock('floorIntimaSuite1', 1.50, 6.35, 10.875, 13.975, materials.floorWarmWood, 'intima_madeira', 2.16, 2.80);
-    const floorIntimaCorredor = addIndoorFloorBlock('floorIntimaCorredor', 4.625, 6.35, 13.975, 16.975, materials.floorWarmWood, 'intima_madeira', 2.16, 2.80);
-    const floorIntimaSuite2CorredorSul = addIndoorFloorBlock('floorIntimaSuite2CorredorSul', 1.50, 6.35, 16.975, 20.075, materials.floorWarmWood, 'intima_madeira', 2.16, 2.80);
-    const floorIntimaCloset = addIndoorFloorBlock('floorIntimaCloset', 3.575, 6.35, 20.075, 23.42, materials.floorWarmWood, 'intima_madeira', 2.16, 2.80);
-    const mainFloorMaster = addIndoorFloorBlock('mainFloorMaster', 6.35, 9.63, 20.075, 23.42, materials.floorWarmWood, 'intima_madeira', 2.16, 2.80);
+    // Área Íntima em Porcelanato 120x120 cm (alinhado continuamente à paginação da Área Social — decisão de Pedro em 04/12/2026)
+    const floorIntimaSuite1 = addIndoorFloorBlock('floorIntimaSuite1', 1.50, 6.35, 10.875, 13.975, materials.floorPorcelain, 'intima_porcelanato', 2.40, 2.40);
+    const floorIntimaCorredor = addIndoorFloorBlock('floorIntimaCorredor', 4.625, 6.35, 13.975, 16.975, materials.floorPorcelain, 'intima_porcelanato', 2.40, 2.40);
+    const floorIntimaSuite2CorredorSul = addIndoorFloorBlock('floorIntimaSuite2CorredorSul', 1.50, 6.35, 16.975, 20.075, materials.floorPorcelain, 'intima_porcelanato', 2.40, 2.40);
+    const floorIntimaCloset = addIndoorFloorBlock('floorIntimaCloset', 3.575, 6.35, 20.075, 23.42, materials.floorPorcelain, 'intima_porcelanato', 2.40, 2.40);
+    const mainFloorMaster = addIndoorFloorBlock('mainFloorMaster', 6.35, 9.63, 20.075, 23.42, materials.floorPorcelain, 'intima_porcelanato', 2.40, 2.40);
 
     // PISO DO QUINTAL, PISCINA HIJAU E JARDIM EXTERNO — recortado ao redor da piscina conforme Foto 11 (render_piscina_quintal.jpg)
     const quintal = tourArchitecture.quintal;
